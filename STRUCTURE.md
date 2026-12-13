@@ -13,7 +13,7 @@ DT_Tools/
 ├── src/                   插件项目、核心、功能、命令、自动化与控制台
 │   ├── Core/              Engine、配置、特性、日志、路径与协程宿主
 │   ├── Features/          98 个功能目录、318 个源文件
-│   ├── Commands/          41 个命令目录与 7 个基础设施文件、共 53 条命令
+│   ├── Commands/          42 个命令目录与 7 个基础设施文件、共 54 条命令
 │   ├── Automation/        4 个自动化模块与宿主、驱动，共 22 个源文件
 │   ├── WebConsole/        HTTP/WebSocket 控制台与 MCP 桥接，共 40 个源文件
 │   ├── Game/              游戏侧封装、Gamepad/ 与 WebTablet/
@@ -50,7 +50,7 @@ DT_Tools/
 | `src/Features/TypewriterFloat/` | 打字机消息浮文化；0.2.0 移除了密语气泡 UI，改为插件自建画布浮文。 |
 | `src/Features/UnlockMadeline/` | 梅德琳解锁；`UI_PickPopup.SetStanding` 已改为私有枚举参数，补丁不再声明 `animate`。 |
 | `src/Features/UnlockCostumes/` | 皮肤全解锁：拦截 `SteamInventorySource.HasItem`，对 `PlayerCostume.ShopItemDefs`（31021/31031）恒真，贯通商店皮肤页的拥有判定、锁定遮罩与切换按钮；不写入获得时间戳。 |
-| `src/Commands/` | 命令层：`CommandRegistry`、`CommandContext`、`CommandResult`、`CommandTokenizer`、`DeferredCompletion`、`ICommand`、`AudioSourceArgs` 七个基础设施文件，以及 41 个命令目录、共 53 条命令。 |
+| `src/Commands/` | 命令层：`CommandRegistry`、`CommandContext`、`CommandResult`、`CommandTokenizer`、`DeferredCompletion`、`ICommand`、`AudioSourceArgs` 七个基础设施文件，以及 42 个命令目录、共 54 条命令。 |
 | `src/Automation/` | 自动化子系统：`AutomationHost` 总开关与 `AutomationRunner` 每帧驱动，`AutoAcquireWeapon`、`AutoPickCharacter`、`AutoReady`、`AutoSpawnPoint` 四个模块，共 22 个源文件。 |
 | `src/WebConsole/` | WebConsole 子系统：HTTP/WebSocket 服务器、鉴权、静态文件、更新服务，`Api/` 下 16 个接口实现，`Mcp/` 下 MCP 桥接与 5 个工具，共 40 个源文件。 |
 | `src/WebUI/` | WebUI 构建产物目录，由 `npm run build` 生成，部署到插件目录的 `WebUI/`；不纳入版本库。 |
@@ -87,7 +87,7 @@ DT_Tools/
 | `.gitignore`、`LICENSE` | 已跟踪 |
 | `src/DT_Tools.csproj`、`src/Plugin.cs`、`src/Log.cs`、`src/Core/` 下 20 个源文件、`src/NuGet.Config` | 已跟踪 |
 | `src/Features/` 下 97 个目录、316 个源文件 | 已跟踪 |
-| `src/Commands/` 下 41 个目录与 7 个基础设施文件、共 145 个源文件 | 已跟踪 |
+| `src/Commands/` 下 42 个目录与 7 个基础设施文件、共 149 个源文件 | 已跟踪 |
 | `src/Automation/` 下 22 个源文件 | 已跟踪 |
 | `src/WebConsole/` 下 40 个源文件 | 已跟踪 |
 | `src/Game/` 下 50 个源文件（含 `Gamepad/` 与 `WebTablet/`） | 已跟踪 |
