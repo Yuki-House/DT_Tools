@@ -11,6 +11,8 @@ namespace DT_Tools.Commands.AliveFlag
 
         public bool Alive { get; private set; }
 
+        public bool WithCorpse { get; private set; }
+
         public static bool TryParse(string[] raw, out AliveFlagArgs args, out string error)
         {
             args = new AliveFlagArgs();
@@ -38,12 +40,38 @@ namespace DT_Tools.Commands.AliveFlag
             if (TryParseFlag(raw[1], out bool alive))
             {
                 args.Alive = alive;
-                error = null;
-                return true;
+            }
+            else
+            {
+                error = $"无效的存活标记: {raw[1]}（应为 1/true 或 0/false）";
+                return false;
             }
 
-            error = $"无效的存活标记: {raw[1]}（应为 1/true 或 0/false）";
-            return false;
+            if (raw.Length > 2)
+            {
+                string option = (raw[2] ?? string.Empty).Trim().ToLowerInvariant();
+                switch (option)
+                {
+                    case "corpse":
+                    case "body":
+                    case "c":
+                    case "尸体":
+                        args.WithCorpse = true;
+                        break;
+                    default:
+                        error = $"无效的附加参数: {raw[2]}（可选 corpse / body / 尸体）";
+                        return false;
+                }
+            }
+
+            if (raw.Length > 3)
+            {
+                error = "参数过多，最多三个：<all|#id> <0|1> [corpse]";
+                return false;
+            }
+
+            error = null;
+            return true;
         }
 
         private static bool TryParseFlag(string raw, out bool alive)
