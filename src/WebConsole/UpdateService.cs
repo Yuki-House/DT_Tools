@@ -15,7 +15,7 @@ namespace DT_Tools.WebConsole
     public static class UpdateService
     {
         private const string ReleaseApiUrl =
-            "https://api.github.com/repos/Yume-Hatsuyuki/DT_Tools/releases/latest";
+            "https://api.github.com/repos/Yuki-House/DT_Tools/releases/latest";
 
         private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(3);
         private static readonly TimeSpan FailLogThrottle = TimeSpan.FromMinutes(30);
