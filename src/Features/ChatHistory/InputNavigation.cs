@@ -1,5 +1,4 @@
-// 作用：实现聊天历史导航的运行时逻辑；不负责补丁挂载与配置声明。
-using System.Collections.Generic;
+// 作用：挂载聊天输入框并处理历史导航。
 using DT_Tools.Core;
 using HarmonyLib;
 using TMPro;
@@ -12,44 +11,6 @@ namespace DT_Tools.Features.ChatHistory
         ChatBar,
         Tablet,
         Interphone
-    }
-
-    internal enum ChatHistoryChannel
-    {
-        GlobalChat,
-        InterphoneOpen
-    }
-
-    internal static class ChatHistoryStore
-    {
-        private static readonly List<string> Global = new List<string>();
-        private static readonly List<string> InterphoneOpen = new List<string>();
-
-        public static int Count(ChatHistoryChannel channel) => Pool(channel).Count;
-
-        public static string At(ChatHistoryChannel channel, int index) => Pool(channel)[index];
-
-        public static void Record(ChatHistoryChannel channel, string message)
-        {
-            if (string.IsNullOrEmpty(message))
-                return;
-            List<string> pool = Pool(channel);
-            if (pool.Count > 0 && pool[pool.Count - 1] == message)
-                return;
-            pool.Add(message);
-            int max = ChatHistoryFeature.MaxHistory;
-            if (pool.Count > max)
-                pool.RemoveRange(0, pool.Count - max);
-        }
-
-        private static List<string> Pool(ChatHistoryChannel channel)
-        {
-            switch (channel)
-            {
-                case ChatHistoryChannel.InterphoneOpen: return InterphoneOpen;
-                default: return Global;
-            }
-        }
     }
 
     internal static class ChatHistoryMounter
