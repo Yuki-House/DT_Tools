@@ -1,0 +1,10 @@
+<!-- 作用：将正式刷新器接入无 Unity 的控制台验证；不加载游戏程序集。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net7.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../foundation/Features/AlwaysShowPing/PingDisplay.cs" Link="PingDisplay.cs" />
+  </ItemGroup>
+</Project>

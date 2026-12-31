@@ -24,7 +24,7 @@ libs/                      额外依赖（当前无运行时引用）
 
 ## 模块边界
 
-- 三类入口保持独立。一个模块拥有自己的业务状态、启停与资源释放；共同规则只有一个实现。跨入口共享业务到确有需要时再建立独立模块。
+- 三类入口保持独立。一个模块拥有自己的业务状态、启停与资源释放；共同规则只有一个实现。跨入口共享业务到确有需要时再建立独立模块；跨模块共享数据使用明确的不可变数据契约，一个发布者；区分快照、事件、请求。JSON 用于接口、存档和调试，不在每帧序列化；实际存在第二个使用者才提取公共数据契约，不预建总线。
 - Core 为公共基础设施，不反向依赖具体功能；Game 负责原生适配；WebConsole 不重复实现模块业务；前端不复制后端状态规则。
 - 既有 FeatureLoader 按命名空间发现补丁，配置段及键与类型/字段名相关。移动文件时保留现有命名空间、类型名、配置键、命令名及 API 响应契约。
 
@@ -59,3 +59,26 @@ node --test tests/tools/Architecture/verify.test.mjs
 ```
 
 测试夹具独立于生产程序集；不提交 bin、obj、node_modules、WebUI 等生成文件。游戏内验收及真实帧时间单独记录。
+
+## 独立地基原型
+
+```text
+foundation/
+├── DT_Tools.Foundation.csproj  显式编译白名单
+├── Plugin.cs                   配置与启停入口
+├── Core/FeatureRegistry.cs     注册与归属、失败回滚、释放
+└── Features/AlwaysShowPing/
+    ├── Feature.cs              单一功能入口
+    ├── PingDisplay.cs          显示状态和刷新策略
+    ├── GameView.cs             本机游戏 UI 适配
+    └── Patch.cs                原生 HUD 挂钩及归属
+```
+
+独立程序集不引用旧插件源码，只包含本机延迟展示；大厅仍由原生界面负责，非大厅原型只显示本地数字，完整视觉与位置待实机验收。未经独立实机验收不替换旧项目或发行包；不与旧 `DT_Tools` 同时加载。不存在需求的入口不预先创建文件夹。单独测试：
+
+```sh
+dotnet build foundation/DT_Tools.Foundation.csproj -c Release
+dotnet run --project tests/tools/FoundationLifecycle -c Release
+dotnet run --project tests/tools/FoundationPing -c Release
+node --test tests/tools/Architecture/foundation.test.mjs
+```

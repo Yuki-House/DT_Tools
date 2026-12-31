@@ -1,0 +1,91 @@
+// 作用：检查独立地基的编译清单与静态依赖边界；不替代 C# 语义或运行时审计。
+import { deepStrictEqual, match } from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const projectFile = 'DT_Tools.Foundation.csproj';
+const foundation = fileURLToPath(new URL('../../../foundation/', import.meta.url));
+
+// 别名、隐式游戏类型与反射仍需代码审查。
+function check(project, files) {
+  const errors = [];
+  const xml = project.replace(/<!--[\s\S]*?-->/g, '');
+  const defaultCompile = [...xml.matchAll(/<EnableDefaultCompileItems>\s*([^<]+?)\s*<\/EnableDefaultCompileItems>/g)];
+  if (defaultCompile.length !== 1 || defaultCompile[0][1] !== 'false' ||
+      [...xml.matchAll(/<EnableDefaultCompileItems\b/g)].length !== 1)
+    errors.push(projectFile + ': explicitly disable default compile items');
+  if (/<(?:ProjectReference|Import)\b/.test(xml) || /<Reference\b[^>]*\bInclude\s*=\s*["']DT_Tools(?:["',])/.test(xml))
+    errors.push(projectFile + ': foundation must build without imported projects');
+  const compile = [...xml.matchAll(/<Compile\b([^>]+)>/g)].map(([, attrs]) =>
+    attrs.match(/^\s+Include\s*=\s*"([^"]+)"\s*\/?\s*$/)?.[1]);
+  if (compile.some(path => !path || !/^(?:\w+\/)*[\w.]+\.cs$/.test(path))
+      || new Set(compile).size !== compile.length)
+    errors.push(projectFile + ': Compile Include paths must be unique, explicit, local source files');
+  if ([...compile].sort().join('\n') !== [...files.keys()].sort().join('\n'))
+    errors.push(projectFile + ': Compile Include list must match the foundation source files');
+  for (const [path, source] of files) {
+    const code = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
+    const owner = path.match(/^Features\/(\w+)\//)?.[1];
+    const fail = message => errors.push(path + ': ' + message);
+    if (/\bDT_Tools\.(?!Foundation\b)/.test(code) || /\busing\s+(?:\w+\s*=\s*)?(?:global::)?DT_Tools\s*;/.test(code))
+      fail('dependency on old plugin');
+    if (path !== 'Plugin.cs') {
+      for (const [, name] of code.matchAll(/\b(?:DT_Tools\.Foundation\.)?Features(?:\.(\w+))?/g)) {
+        if (!owner || name !== owner) fail('dependency on another feature or feature namespace');
+      }
+    }
+    if (path !== 'Plugin.cs' && !/^Features\/\w+\/(?:GameView|Patch)\.cs$/.test(path)
+        && /\b(?:UnityEngine|UnityEditor|Unity|TMPro|Steamworks|BepInEx|BaseUnityPlugin|MonoBehaviour|GameObject)\b/.test(code))
+      fail('platform dependency outside Patch, GameView or plugin composition root');
+    if ((path.startsWith('Core/') || path.endsWith('/PingDisplay.cs'))
+        && /\b(?:HarmonyLib|HarmonyPatch|Harmony)\b/.test(code))
+      fail('patch dependency in pure core/display');
+  }
+  return errors;
+}
+
+function readSources(dir, prefix = '', files = new Map()) {
+  for (const entry of readdirSync(join(dir, prefix), { withFileTypes: true })) {
+    const path = prefix + entry.name;
+    if (entry.isDirectory() && !['bin', 'obj'].includes(entry.name)) readSources(dir, path + '/', files);
+    else if (entry.isFile() && path.endsWith('.cs')) files.set(path, readFileSync(join(dir, path), 'utf8'));
+  }
+  return files;
+}
+
+test('foundation source respects independent compile and module boundaries', () => {
+  const errors = check(readFileSync(join(foundation, projectFile), 'utf8'), readSources(foundation));
+  deepStrictEqual(errors, [], errors.join('\n'));
+});
+
+const fixtures = new Map([
+  ['Plugin.cs', 'using DT_Tools.Foundation.Features.Sample;'],
+  ['Core/Registry.cs', 'using System; namespace DT_Tools.Foundation.Core {}'],
+  ['Features/Sample/Feature.cs', 'namespace DT_Tools.Foundation.Features.Sample {}'],
+  ['Features/Sample/GameView.cs', 'using UnityEngine; namespace DT_Tools.Foundation.Features.Sample {}'],
+  ['Features/Sample/Patch.cs', 'using HarmonyLib; using UnityEngine; namespace DT_Tools.Foundation.Features.Sample {}'],
+  ['Features/Sample/PingDisplay.cs', 'namespace DT_Tools.Foundation.Features.Sample {}']
+]);
+const manifest = '<Project><EnableDefaultCompileItems>false</EnableDefaultCompileItems>' +
+  [...fixtures.keys()].map(path => '<Compile Include="' + path + '" />').join('') + '</Project>';
+
+test('accept explicit local source includes and isolated feature', () => deepStrictEqual(check(manifest, fixtures), []));
+test('reject wildcard, default compile, or linked legacy project', () => {
+  for (const [xml, error] of [
+    [manifest.replace('Core/Registry.cs', '**/*.cs'), /Compile Include paths/],
+    [manifest.replace('>false<', '>true<'), /disable default compile/],
+    [manifest.replace('</Project>', '<ProjectReference Include="../src/DT_Tools.csproj" /></Project>'), /imported projects/]
+  ]) match(check(xml, fixtures).join('\n'), error);
+});
+test('reject cross-feature, old plugin, or platform dependencies outside adapter', () => {
+  for (const [path, code, error] of [
+    ['Features/Sample/Feature.cs', 'using Other = DT_Tools.Foundation.Features.Other;', /another feature/],
+    ['Core/Registry.cs', 'DT_Tools.Foundation.Features.Sample.Feature f;', /another feature/],
+    ['Core/Registry.cs', 'using BepInEx;', /platform dependency/],
+    ['Features/Sample/Feature.cs', 'using UnityEngine;', /platform dependency/],
+    ['Core/Registry.cs', 'using DT_Tools.Core;', /old plugin/],
+    ['Features/Sample/PingDisplay.cs', 'using UnityEngine;', /platform dependency/]
+  ]) match(check(manifest, new Map(fixtures).set(path, code)).join('\n'), error);
+});

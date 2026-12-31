@@ -4,3 +4,5 @@ src/WebUI/
 webui/node_modules/
 tests/**/bin/
 tests/**/obj/
+foundation/bin/
+foundation/obj/

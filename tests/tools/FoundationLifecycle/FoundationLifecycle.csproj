@@ -1,0 +1,11 @@
+<!-- 作用：将生命周期回归用例与实际注册表源码一同编译；不依赖游戏或第三方包。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net7.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../foundation/Core/FeatureRegistry.cs" Link="FeatureRegistry.cs" />
+  </ItemGroup>
+</Project>
