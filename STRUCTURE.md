@@ -19,7 +19,7 @@ DT_Tools/
 │   ├── Game/              游戏侧封装、Gamepad/ 与 WebTablet/
 │   └── WebUI/             WebUI 构建产物（构建生成，已被忽略）
 ├── tests/tools/           开发辅助工具与独立回归夹具
-├── webui/                 WebUI 源码（Vite + Vue 3，98 个文件）
+├── webui/                 WebUI 源码（Vite + Vue 3，100 个文件）
 ├── AGENTS.md
 ├── LICENSE
 └── .gitignore
@@ -51,7 +51,7 @@ DT_Tools/
 | `src/Features/TypewriterFloat/` | 打字机消息浮文化；0.2.0 移除了密语气泡 UI，改为插件自建画布浮文。 |
 | `src/Features/UnlockMadeline/` | 梅德琳解锁；`UI_PickPopup.SetStanding` 已改为私有枚举参数，补丁不再声明 `animate`。 |
 | `src/Features/UnlockCostumes/` | 皮肤全解锁：拦截 `SteamInventorySource.HasItem`，对 `PlayerCostume.ShopItemDefs`（31021/31031）恒真，贯通商店皮肤页的拥有判定、锁定遮罩与切换按钮；不写入获得时间戳。 |
-| `src/Features/BanBoard/` | 封神榜（官方封禁名单查看，`FeatureSide.Both`，**默认开启**）：`SteamBanGuard.Tick` 后置补丁驱动 `BanBoardLogic`，与官方同口径分页下载 Steam 排行榜「BanList」（条目 score=封禁到期 Unix 时间戳，score ≤ Steam 服务器时间即名单到头），缓存于内存字典并按配置间隔（默认 300 秒）刷新；失败放行设计（超时/网络错误保留旧名单、60 秒重试）。`WebConsole/Api/BanBoardApi` 提供 `/api/banboard/state`（总数、最后更新、拉取状态、自己是否在榜及到期时间、按到期时间升序的条目列表），WebUI「封神榜」（`apps/banboard/BanBoardApp.vue`，Dock 图标 gavel）展示生效中/已过期状态、到期时间与剩余倒计时、SteamId 搜索与自己在榜高亮。只读展示，不影响官方封禁行为。 |
+| `src/Features/BanBoard/` | 封神榜（官方封禁名单查看，`FeatureSide.Both`，**默认开启**）：`SteamBanGuard.Tick` 后置补丁驱动 `BanBoardLogic`，与官方同口径分页下载 Steam 排行榜「BanList」（条目 score=封禁到期 Unix 时间戳，score ≤ Steam 服务器时间即名单到头），缓存于内存字典并按配置间隔（默认 300 秒）刷新；失败放行设计（超时/网络错误保留旧名单、60 秒重试）。`WebConsole/Api/BanBoardApi` 提供 `/api/banboard/state`（总数、最后更新、拉取状态、自己是否在榜及到期时间、按到期时间升序的条目列表），WebUI「封神榜」（`apps/banboard/BanBoardApp.vue`，Dock 图标 gavel）展示生效中/已过期状态、到期时间与剩余倒计时、SteamId 搜索与自己在榜高亮。只读展示，不影响官方封禁行为。每批展示快照首次读取时惰性排序，重复读取复用排序；WebUI 隐藏时暂停自动状态读取。 |
 | `src/Features/BanBypass/` | 封禁防护（`FeatureSide.Both`，**默认开启**，两个子开关均默认 true——封禁弹窗的关闭按钮就是直接退出游戏，必须进游戏前就生效）：官方 0.2.6 的 `SteamBanGuard` 完全在客户端本地执行（名单来自 Steam 排行榜，票据校验向 Steam 验证 PublisherIssuedBan，官方无服务器端拦截），本功能两项独立开关。「无视自己的封禁」：`IsBanned` getter 后置补丁恒置 false（官方 Tick 弹窗/强制踢回大厅、UIManager Esc 占用、UI_LobbyScene 弹窗守卫全链路解除）+ `Check` 前置补丁跳过票据校验（名单型与票据型封禁均免疫，官方名单仍后台正常刷新）。「公开自己的房间」：`IsListed` 前置补丁恒返回 false——名单判定唯一入口一盖三：原版 `GameRoom.HandleEnterPlayer`（ErrorSteamBanned 放行）、`SteamLobbyManager.IsBlockedLobby`/`OnLobbyEnter`（列表不再隐藏被封房主的房间）、`IsBanned` 内部（名单型自踢解除）；MOD 的 SpectatorJoin / LobbyMaxPlayers 复刻链调用同一入口自动一并放行。对未装 MOD 的客户端无效（其仍会自行过滤）。注意：BepInEx 配置文件已存在旧值时默认值不生效，需在配置中手动改一次或删除对应条目。 |
 | `src/Features/NightVision/` | 夜视仪（客户端，默认关闭）：给 `WorldLighting.Active` getter 挂前缀补丁恒置 false，一举关闭 0.2.6 世界光照氛围——全屏暗色遮罩（`_WorldLightOn=0` 不再准备光照贴图）、黑暗区域的人物/尸体剪影（`PresenceSilhouette.RuleOn` 首条件即 `!Active`，`PlayerManager` 每帧重新 `SetPresenceSilhouette(false)` 自动恢复实体渲染）、侦探阶段与回放时段调暗（`DetectiveDim` 经由 `AllBright`）全部失效，地图以原始亮度渲染。仅本地画面，可运行时切换。 |
 | `src/Features/SkipLobbyElevator/` | 跳过大厅电梯出发演出（客户端，**默认开启**）：0.2.6 在 `Lobby→PickCharacter` 之间插入 `UIManager.StartLoadingAfter` 的 staged transition（电梯登梯演出），期间锁 `CanControl=false`、`_stagedState`、关闭全部游戏内 UI 且 `IsStagingTransition` 令 ESC 失效，把 `C_COMPLETE_PACKET` 推迟 18~21s，导致服务端 `_pickReady` 未就绪、`AutoPickCharacter` 的 20 次重试（1.2+20×0.8=17.2s）在演出结束前耗尽而卡死选角；同时 `PlayDeparture.BuildRiders/FindPath` 是 O(N³) 寻路，人数与碰撞盒越多主线程阻塞越久（实测 9.8s 单帧卡顿、WebConsole 主线程动作 5s 超时）。两个前缀补丁分别短路 `LobbyElevator.PlayDeparture`（跳过寻路/灯光/HUD 准备）与 `UIManager.StartLoadingAfter`（先 `cancel` 即 `LobbyElevator.AbortDeparture` 复位电梯门与全员乘梯状态，再直接 `StartLoading(state)` 回到 0.2.5 路径）。仅本地表现；WebUI 配置页在关闭 `[SkipLobbyElevator] Enabled` 时弹出 `WarningModal`（样式见 `webui/src/styles/WarningModal.css`），明确警示「关闭此选项会导致游戏在电梯演出时不稳定（可能卡死或崩溃）」，需确认后才真正关闭。 |
@@ -64,13 +64,15 @@ DT_Tools/
 | `src/NuGet.Config` | NuGet 源指向 YumeHatsuyuki 镜像。 |
 | `Managed/` | 存放游戏原始托管程序集，共 167 个 dll，约 48.85 MB。 |
 | `libs/` | 预留第三方依赖库目录，当前只有 `.gitkeep`。 |
-| `webui/` | WebUI 源码：Vite + Vue 3，包含 85 个 `src/` 文件、8 个 `public/` 文件与 5 个根目录文件，构建输出到 `src/WebUI/`。`api.js` 统一带 `X-DT-Async-Tasks: 1` 并兼容顶层与 `data` 内两种 `pending` 包装，自动轮询 `/api/task`（400 次 × 120ms 超时保护）；`apps/common/WarningModal.vue` + `styles/WarningModal.css` 提供高危配置关闭确认弹窗。 |
+| `webui/` | WebUI 源码：Vite + Vue 3，包含 86 个 `src/` 文件、8 个 `public/` 文件、1 个回归测试与 5 个根目录文件，构建输出到 `src/WebUI/`。`api.js` 统一带 `X-DT-Async-Tasks: 1` 并兼容顶层与 `data` 内两种 `pending` 包装，自动轮询 `/api/task`（400 次 × 120ms 超时保护）；`apps/common/WarningModal.vue` + `styles/WarningModal.css` 提供高危配置关闭确认弹窗。 |
 | `skills/` | 指令文件目录，包含 `adhd-ste`、`occam-razor`、`untrusted-input-security` 三个 `SKILL.md`。 |
 | `tests/tools/mcp-verify.ps1` | 验证游戏内 MCP 桥接的 PowerShell 脚本，覆盖 initialize、tools/list、工具调用、错误路径与鉴权。 |
 | `tests/tools/nextmusic-dl.mjs` | Node.js 脚本，从 nextmusic 接口按音质参数下载音频文件。 |
 | `tests/tools/suggest-tags/` | `net7.0` 控制台工具，`PackageReference` 为 `Microsoft.CodeAnalysis.CSharp` 5.9.0，`NuGet.Config` 指向 YumeHatsuyuki 镜像。程序按旧布局读取 `DT_Tools/DT_Tools.csproj` 与 `tools/suggest-tags/game-map.json`，该路径与新布局不一致。 |
 | `tests/tools/ChatHistoryHarness/` | 链接实际聊天历史源码，在内存生命周期夹具中验证启停、键盘导航与空闲查询。 |
 | `tests/tools/WebTabletPhoto/` | 链接实际照片事件与缓存源码，在模拟发布事件中验证去重、缓存上限与会话切换。 |
+| `tests/tools/BanBoardDisplay/` | 链接实际名单展示逻辑，验证惰性排序、并发换代与分配。 |
+| `webui/tests/banboard-poll.test.mjs` | 受控时钟与窗口可见性下的封神榜读取回归。 |
 | `.github/workflows/build.yml` | 在 `main` 与版本分支上配置 .NET 与 Node，构建 `src/DT_Tools.csproj`（含 `webui/` 前端构建），上传 `DT_Tools.dll` 与 `WebUI/`。 |
 | `.github/workflows/release.yml` | 响应 `v*` tag，按 `src/DT_Tools.csproj` 的 `Version` 校验 tag 与 `main` 历史，构建后将 `DT_Tools.dll` 与 `WebUI/` 打包为 `DT_Tools-<tag>.zip` 并创建 Release。 |
 
@@ -99,10 +101,10 @@ DT_Tools/
 | `src/WebConsole/` 下 44 个源文件 | 已跟踪 |
 | `src/Game/` 下 50 个源文件（含 `Gamepad/` 与 `WebTablet/`） | 已跟踪 |
 | `src/Features/SitOnChairs/data/` 下 7 个数据文件 | 已跟踪 |
-| `webui/` 下 98 个文件（含 `node_modules/` 被忽略） | 已跟踪 |
+| `webui/` 下 100 个文件（含 `node_modules/` 被忽略） | 已跟踪 |
 | `src/WebUI/` | 构建产物，已忽略 |
 | `libs/.gitkeep` | 已跟踪 |
-| `tests/tools/` 下 10 个文件（含两套独立回归夹具） | 已跟踪 |
+| `tests/tools/` 下 13 个文件（含三套独立回归夹具） | 已跟踪 |
 | `Managed/` 下 167 个 dll | 已跟踪 |
 | `AGENTS.md` | 未跟踪 |
 | `skills/` 下 3 个 `SKILL.md` | 未跟踪 |
