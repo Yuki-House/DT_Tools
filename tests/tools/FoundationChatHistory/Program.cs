@@ -71,6 +71,9 @@ internal static class Program
         Check(nav.TryMove(Channel.Global, false, text, out text) && text == "已编辑", "新草稿未恢复。");
         nav.TryMove(Channel.Global, true, "", out text);
         Check(nav.TryMove(Channel.InterphoneOpen, true, text, out text) && text == "无线", "频道变更后游标仍引用旧频道。");
+        history.Record(Channel.InterphoneOpen, "后追加");
+        Check(nav.TryMove(Channel.InterphoneOpen, false, text, out text) && text == "新", "本轮浏览不应读取新追加的条目。");
+        Check(nav.TryMove(Channel.InterphoneOpen, true, text, out text) && text == "后追加", "下一轮浏览未重新取得快照。");
         nav.Reset();
         Check(!nav.TryMove(Channel.InterphoneOpen, false, "新草稿", out _), "停用时未清空浏览状态。");
     }

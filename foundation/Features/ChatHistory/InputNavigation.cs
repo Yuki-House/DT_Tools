@@ -1,5 +1,6 @@
 // 作用：管理单个输入面当前的历史游标与草稿；不操作真实输入控件。
 using System;
+using HistoryCursor = DT_Tools.Features.ChatHistory.HistoryCursor;
 
 namespace DT_Tools.Foundation.Features.ChatHistory
 {
@@ -7,9 +8,9 @@ namespace DT_Tools.Foundation.Features.ChatHistory
     {
         private readonly HistoryStore history;
         private string[] entries;
-        private int index;
+        private HistoryCursor cursor;
         private Channel browseChannel;
-        private string draft, shown;
+        private string shown;
 
         internal InputNavigation(HistoryStore history) => this.history = history;
 
@@ -23,29 +24,20 @@ namespace DT_Tools.Foundation.Features.ChatHistory
                 if (!older) return false;
                 var snapshot = history.Snapshot(channel);
                 if (snapshot.Length == 0) return false;
-                draft = text;
                 browseChannel = channel;
                 entries = snapshot;
-                index = entries.Length;
             }
-            int next = index + (older ? -1 : 1);
-            if (next < 0) return false;
-            if (next == entries.Length)
-            {
-                replacement = draft;
-                Reset();
-                return true;
-            }
-            index = next;
-            shown = replacement = entries[index];
+            if (!cursor.TryMove(entries, older, text, out replacement)) return false;
+            if (cursor.Active) shown = replacement;
+            else Reset();
             return true;
         }
 
         internal void Reset()
         {
+            cursor = default;
             entries = null;
-            draft = shown = null;
-            index = 0;
+            shown = null;
         }
     }
 }

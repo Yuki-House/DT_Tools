@@ -54,9 +54,7 @@ namespace DT_Tools.Features.ChatHistory
         private TMP_InputField _input;
         private ChatHistorySource _source;
         private ChatHistoryChannel _channel;
-        private bool _browsing;
-        private int _index;
-        private string _draft = "";
+        private HistoryCursor _cursor;
 
         public void Bind(TMP_InputField input, ChatHistorySource source, ChatHistoryChannel channel)
         {
@@ -68,12 +66,12 @@ namespace DT_Tools.Features.ChatHistory
 
         private void OnEnable()
         {
-            ResetBrowse();
+            _cursor = default;
         }
 
         private void OnDisable()
         {
-            ResetBrowse();
+            _cursor = default;
         }
 
         private void Update()
@@ -84,16 +82,16 @@ namespace DT_Tools.Features.ChatHistory
                 return;
             if (!_input.isFocused)
             {
-                if (_browsing)
-                    ResetBrowse();
+                if (_cursor.Active)
+                    _cursor = default;
                 return;
             }
             if (!string.IsNullOrEmpty(Input.compositionString))
                 return;
             if (Input.GetKeyDown(KeyCode.UpArrow))
-                Browse(-1);
+                Browse(true);
             else if (Input.GetKeyDown(KeyCode.DownArrow))
-                Browse(1);
+                Browse(false);
         }
 
         private bool IsSourceEnabled()
@@ -106,44 +104,13 @@ namespace DT_Tools.Features.ChatHistory
             }
         }
 
-        private void Browse(int direction)
+        private void Browse(bool older)
         {
-            int count = ChatHistoryStore.Count(_channel);
-            if (count == 0)
-                return;
-            if (!_browsing)
+            if (_cursor.TryMove(ChatHistoryStore.Entries(_channel), older, _input.text, out var text))
             {
-                if (direction > 0)
-                    return;
-                _draft = _input.text;
-                _browsing = true;
-                _index = count;
+                _input.text = text;
+                _input.MoveTextEnd(false);
             }
-            int next = _index + direction;
-            if (next < 0)
-                return;
-            if (next >= count)
-            {
-                string draft = _draft;
-                ResetBrowse();
-                SetText(draft);
-                return;
-            }
-            _index = next;
-            SetText(ChatHistoryStore.At(_channel, next));
-        }
-
-        private void SetText(string text)
-        {
-            _input.text = text;
-            _input.MoveTextEnd(false);
-        }
-
-        private void ResetBrowse()
-        {
-            _browsing = false;
-            _index = 0;
-            _draft = "";
         }
     }
 }

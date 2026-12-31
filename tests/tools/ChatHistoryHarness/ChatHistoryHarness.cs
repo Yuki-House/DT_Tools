@@ -74,7 +74,7 @@ internal static class Game
         Init(popup); Call(typeof(ChatHistoryInterphoneChannelPatch),"Postfix",popup);
         Check(All.OfType<ChatHistoryNavigator>().Count()==3 && Queries.Count==searches,"Init/Open 扫描或重复添加组件");
         Record(false,"街道"); Record(false,"街道"); Record(true,"无线电");
-        Check(ChatHistoryStore.Count(ChatHistoryChannel.GlobalChat)==1 && ChatHistoryStore.Count(ChatHistoryChannel.InterphoneOpen)==1,"相邻去重或分频道失效");
+        Check(ChatHistoryStore.Entries(ChatHistoryChannel.GlobalChat).Count==1 && ChatHistoryStore.Entries(ChatHistoryChannel.InterphoneOpen).Count==1,"相邻去重或分频道失效");
         var input=trial._input; input.isFocused=true; input.text="草稿";
         Input.compositionString="拼"; Key(KeyCode.UpArrow); Check(input.text=="草稿","打断输入法");
         Input.compositionString=""; Key(KeyCode.UpArrow); Check(input.text=="街道","全局频道回填错误");
@@ -86,6 +86,14 @@ internal static class Game
         Tick(); Check(ReferenceEquals(nav,trial.gameObject.GetComponent<ChatHistoryNavigator>()),"帧末被延迟销毁");
         popup._input.isFocused=false; trial._input.isFocused=true; input.text="新草稿"; Key(KeyCode.UpArrow); Key(KeyCode.DownArrow);
         Check(input.text=="新草稿","再次启用后输入框草稿被重置错误");
+        Record(false, "  "); input.text = "原草稿";
+        Key(KeyCode.UpArrow); Check(input.text == "  ", "旧版纯空白输入不应被过滤");
+        Record(false, "新追加"); input.text = "编辑中";
+        Key(KeyCode.DownArrow); Check(input.text == "新追加", "旧版应浏览实时历史，不因编辑重置");
+        Key(KeyCode.DownArrow); Check(input.text == "原草稿", "浏览实时列表后未恢复最初草稿");
+        ChatHistoryFeature.MaxHistory = 1;
+        Record(false, "新追加"); Check(ChatHistoryStore.Entries(ChatHistoryChannel.GlobalChat).Count == 3, "旧版去重时不应触发裁剪");
+        Record(false, "末条"); Check(ChatHistoryStore.Entries(ChatHistoryChannel.GlobalChat).SequenceEqual(new[] { "末条" }), "成功追加后未应用新容量");
         Console.WriteLine("通过：禁用启动、现存/隐藏窗口、60 次空闲更新、Init/Open、去重与双频道、IME、草稿、同帧停启。");
     }
 }

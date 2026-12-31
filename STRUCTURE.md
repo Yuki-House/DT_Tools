@@ -33,7 +33,9 @@ libs/                      额外依赖（当前无运行时引用）
 ```text
 Features/ChatHistory/
 ├── Feature.cs           声明、配置、启停
-├── HistoryStore.cs      历史数据、去重与容量
+├── HistoryBuffer.cs     历史去重与裁剪
+├── HistoryCursor.cs     历史步进与草稿
+├── HistoryStore.cs      频道与容量策略
 ├── InputNavigation.cs   输入框挂载与导航
 ├── Patch.Mount.cs       原生窗口事件入口
 └── Patch.Record.cs      原生消息记录入口
@@ -72,12 +74,17 @@ foundation/
 └── migration.json              旧入口逐项迁移和验收状态
 ```
 
-各功能独立拥有状态，跨模块共享数据须通过明确的不可变契约；不引用其他功能实现。独立程序集不引用旧插件源码，不与旧 `DT_Tools` 同时加载；未达到完整迁移与实机验收前不替换正式发行。当前迁移及验证范围以清单为准。
+各功能独立拥有状态，跨模块共享数据须通过明确的不可变契约；不引用其他功能实现。正式发行始终只有 `src/Plugin.cs`、原 GUID、原配置文件及原 UI；Foundation 是互斥的验证宿主，不一起打包。两个宿主需要相同的纯算法或常量时，链接同一份明确列出的源文件，不引用对方程序集。
+
+`migration.json` 的 `status` 描述验证宿主，不等于上线。生产注册默认归每行的 `source`；只有实际接替原入口时才在 `production.overrides` 按原 ID 指定新的 `source` 和 `symbol`，在同一提交移除旧注册。若原地替换实现，稳定入口的路径和符号可以不变；在新实现成为唯一执行者且通过核对后，显式登记同一归属即可，不必为了计数搬文件。迁移前后核对配置键/默认值、输入输出、启停/卸载；无法离线确认的游戏行为单列。共享叶子不算整项迁移。
+
+迁移顺序：先固定旧入口、配置和调用方契约；将等价纯逻辑归入原模块；按模块替换原生适配、启停和状态所有权；最后移除重复的验证实现。没有语义对等及真实运行证据的模块仍由原入口负责。
 
 ```sh
 dotnet build foundation/DT_Tools.Foundation.csproj -c Release
 node --test tests/tools/Architecture/foundation.test.mjs tests/tools/Architecture/migration.test.mjs
 node tests/tools/Architecture/migration.test.mjs --report
+node tests/tools/Architecture/migration.test.mjs --release-owners
 ```
 
-每个 `tests/tools/Foundation*` 工程对应独立功能或生命周期契约；真实游戏验证单独记录。严格迁移验收门（`MIGRATION_READY=1`）未通过时，不能称完整迁移。
+每个 `tests/tools/Foundation*` 工程对应独立功能或生命周期契约；真实游戏验证单独记录。`--report` 分别显示试验宿主覆盖、实际接替生产注册数、原行为完整验证数。严格门 `MIGRATION_READY=1` 要求旧清单逐项完成生产切换、全量语义及实机验收；主动排除、局部实现、未测与共享叶子都不算通过。

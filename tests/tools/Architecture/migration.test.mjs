@@ -1,6 +1,8 @@
 import { deepStrictEqual, equal, ok, throws } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -86,9 +88,48 @@ const domains = ['local-display', 'local-input', 'local-config', 'read-only-data
 const statuses = ['pending', 'migrated', 'excluded', 'needs-review'];
 const semantics = ['conforming', 'partial', 'not-conforming', 'not-reviewed', 'not-applicable'];
 
-function validateLedger(entries, actual, modules, projectRoot) {
-  const declared = entries.map(({ id, kind, source, symbol, line }) => ({ id, kind, source, symbol, line }));
-  deepStrictEqual(declared, actual, 'ledger must list every original declaration exactly once');
+// "source" is the original registered entry, not an assertion that its behavior works.
+// An override atomically replaces that registration; helpers and test plugins never own an entry.
+function checkOwners(entries, actual, overrides = {}) {
+  const key = ({ kind, source, symbol }) => [kind, source, symbol].join('|');
+  const expected = entries.map(x => key({ ...x, ...overrides[x.id], kind: x.kind })).sort();
+  const ids = new Set(entries.map(x => x.id));
+  for (const [id, value] of Object.entries(overrides)) {
+    ok(ids.has(id) && value && Object.keys(value).sort().join(',') === 'source,symbol', 'invalid production override: ' + id);
+    ok(typeof value.symbol === 'string' && /^src\/[\w./-]+\.cs$/.test(value.source) && !value.source.split('/').includes('..'),
+      'invalid production owner: ' + id);
+  }
+  equal(new Set(expected).size, expected.length, 'two entries share the same production registration');
+  deepStrictEqual(actual.map(key).sort(), expected, 'all original declarations need exactly one production owner');
+}
+
+// MSBuild 17.7 / SDK 7 supports this read-only target without restore, project edits, or evaluation guesses.
+function evaluatedProduction(ledger) {
+  const { project, entry, defaultOwner, overrides } = ledger.production;
+  equal(project, 'src/DT_Tools.csproj'); equal(entry, 'src/Plugin.cs'); equal(defaultOwner, 'source');
+  const output = execFileSync(process.env.DOTNET_HOST_PATH || 'dotnet', ['msbuild', project, '-nologo', '-v:minimal',
+    '-p:Configuration=Release', '-p:CustomAfterMicrosoftCommonTargets=' + join(root, 'tests/tools/Architecture/ProductionClosure.targets'),
+    '-t:DT_ReportProductionClosure'], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const items = name => output.split(/\r?\n/).map(x => x.trimStart())
+    .filter(x => x.startsWith('DT:' + name + '|')).map(x => x.slice(('DT:' + name + '|').length));
+  deepStrictEqual(items('assembly'), ['DT_Tools']);
+  deepStrictEqual(items('child').filter(Boolean), [], 'new project references require review of their complete source closure');
+  ok(!items('reference').some(x => /DT_Tools\.Foundation/i.test(x)), 'candidate plugin became a release dependency');
+  const actual = [], pluginEntries = [];
+  for (const file of items('compile')) {
+    const path = relative(root, file).split(sep).join('/');
+    ok(!path.startsWith('../') && !path.startsWith('foundation/'), 'unexpected production source: ' + path);
+    const source = read(file);
+    for (const _ of mask(source).matchAll(/\[\s*(?:[\w.]+\.)?BepInPlugin(?:Attribute)?\b/g)) pluginEntries.push(path);
+    for (const kind of ['command', 'feature', 'automation']) actual.push(...declarations(source, path, kind));
+  }
+  deepStrictEqual(pluginEntries, [entry], 'release must compile exactly one plugin entry');
+  checkOwners(ledger.entries, actual, overrides);
+  return { releaseAssembly: 'DT_Tools', pluginEntry: entry, registeredEntries: actual.length, overrides: Object.keys(overrides).length };
+}
+
+function validateLedger(entries, actual, modules, projectRoot, overrides = {}) {
+  checkOwners(entries, actual, overrides);
   const matched = new Set();
   for (const item of entries) {
     ok(domains.includes(item.domain), item.id + ': invalid domain');
@@ -160,7 +201,17 @@ function counts(entries) {
   }
   return { ...result, reasons };
 }
-function report(entries, prototypes) {
+function releaseReadiness(entries, overrides) {
+  const switched = entries.filter(x => Object.hasOwn(overrides, x.id));
+  const parity = entries.filter(x => x.status === 'migrated' && x.semantic === 'conforming' &&
+    x.target?.coverage === 'full-declaration' && ['build', 'tests', 'runtime'].every(k => x.verification[k] === 'passed'));
+  const acceptedSwitches = parity.filter(x => Object.hasOwn(overrides, x.id)).length;
+  return { total: entries.length, sourceOwners: entries.length - switched.length, replacedOwners: switched.length,
+    cutoverRemaining: entries.length - switched.length, fullParityPassed: parity.length,
+    fullParityRemaining: entries.length - parity.length, acceptedProductionReplacements: acceptedSwitches,
+    productionRemaining: entries.length - acceptedSwitches };
+}
+function report(entries, prototypes, overrides) {
   const group = keyOf => {
     const rows = new Map();
     for (const entry of entries) {
@@ -170,22 +221,27 @@ function report(entries, prototypes) {
     }
     return Object.fromEntries([...rows].map(([key, rows]) => [key, counts(rows)]));
   };
-  return { totals: counts(entries), prototypes, prototypeFailures: prototypes.filter(x => x.status === 'failed').length,
+  return { totals: counts(entries), production: releaseReadiness(entries, overrides), prototypes, prototypeFailures: prototypes.filter(x => x.status === 'failed').length,
     byKind: group(x => x.kind), byDomain: group(x => x.domain),
     byLegacyModule: group(x => x.source.split('/').slice(1, 3).join('/')) };
 }
 
 if (process.argv.includes('--inventory')) {
   console.log(JSON.stringify(inventory(root)));
+} else if (process.argv.includes('--release-owners')) {
+  console.log(JSON.stringify(evaluatedProduction(JSON.parse(read(join(root, 'foundation/migration.json'))))));
 } else if (process.argv.includes('--report')) {
   const ledger = JSON.parse(read(join(root, 'foundation', 'migration.json')));
-  console.log(JSON.stringify(report(ledger.entries, ledger.prototypes ?? []), null, 2));
+  console.log(JSON.stringify(report(ledger.entries, ledger.prototypes ?? [], ledger.production.overrides), null, 2));
 } else {
   const ledger = JSON.parse(read(join(root, 'foundation', 'migration.json')));
   test('inventory covers every old declaration and verifies migrated targets', () => {
     equal(ledger.baseline.commit, 'becbb39fabdc8233585a700fb410099280e20a34');
     equal(ledger.baseline.tree, '5f5f43bbb1a91692b5eecd1631fbee8013a66cdc');
-    validateLedger(ledger.entries, inventory(root), registeredModules(root), root);
+    const legacy = ledger.entries.map(({id, kind, source, symbol, line}) => ({id, kind, source, symbol, line}));
+    equal(createHash('sha256').update(JSON.stringify(legacy)).digest('hex'),
+      'cd3caf9ac96b2d8fffb4900b82468f78053074e736baabb1addb663eb859a079', 'baseline inventory changed');
+    validateLedger(ledger.entries, inventory(root), registeredModules(root), root, ledger.production.overrides);
     for (const prototype of ledger.prototypes ?? []) {
       ok(['passed', 'failed', 'not-run'].includes(prototype.status) && prototype.reason, 'prototype needs explicit result/reason');
       for (const id of prototype.affectedEntries) ok(ledger.entries.some(x => x.id === id), 'unmapped prototype entry ' + id);
@@ -197,12 +253,14 @@ if (process.argv.includes('--inventory')) {
       (x.status === 'migrated' && x.semantic !== 'conforming'));
     const prototypeFailures = (ledger.prototypes ?? []).filter(x => x.status === 'failed').length;
     t.diagnostic(JSON.stringify({ ...totals, prototypeFailures }));
-    t.diagnostic(blocker.length ? 'MIGRATION NOT READY: ' + blocker.length + ' entries need work or semantic acceptance' :
+    const readiness = releaseReadiness(ledger.entries, ledger.production.overrides);
+    t.diagnostic('ALL DECLARATIONS (exclusions never pass): ' + JSON.stringify(readiness));
+    t.diagnostic(blocker.length ? 'FOUNDATION SCOPE NOT READY: ' + blocker.length + ' entries need work or semantic acceptance' :
       'All entries have dispositions; excluded entries were not migrated. Runtime validation is separate.');
     if (prototypeFailures) t.diagnostic(prototypeFailures + ' separate prototype failure(s), not counted as failed legacy entries');
     if (process.env.MIGRATION_READY === '1') {
-      equal(blocker.length, 0, 'unresolved entries remain');
-      equal(prototypeFailures, 0, 'prototype acceptance remains blocked');
+      equal(readiness.productionRemaining, 0, 'full release parity requires an accepted production owner for every baseline declaration');
+      evaluatedProduction(ledger);
     }
   });
   test('omissions and fake migrated targets fail; grouped target counts are distinct', () => {
@@ -210,12 +268,33 @@ if (process.argv.includes('--inventory')) {
       line: 1, symbol: 'X.Sample' };
     const pending = { ...row, domain: 'unclassified', status: 'pending', semantic: 'not-reviewed',
       reason: 'not reviewed', verification: { build: 'not-run', tests: 'not-run', runtime: 'not-run' } };
-    throws(() => validateLedger([], [row], new Map(), root), /every original declaration/);
+    throws(() => validateLedger([], [row], new Map(), root), /all original declarations/);
     throws(() => validateLedger([{ ...pending, status: 'migrated' }], [row], new Map(), root), /target must be compiled/);
     const one = { ...pending, status: 'migrated', target: { id: 'Sample', coverage: 'full-declaration' } };
     equal(counts([one, { ...one, id: 'command:X.Other' }]).total, 2);
     equal(counts([one, { ...one, id: 'command:X.Other' }]).foundationModules, 1);
     equal(counts([one, { ...one, id: 'command:X.Other', target: { ...one.target, coverage: 'local-subset' } }]).foundationSubset, 1);
+  });
+  test('scope decisions, partial ports, and unchanged owners do not satisfy full release parity', () => {
+    const verified = { id: 'one', status: 'migrated', semantic: 'conforming', target: { coverage: 'full-declaration' },
+      verification: { build: 'passed', tests: 'passed', runtime: 'passed' } };
+    const entries = [verified, { ...verified, id: 'two', status: 'excluded' }, { ...verified, id: 'three', semantic: 'partial' },
+      { ...verified, id: 'four', verification: { ...verified.verification, runtime: 'not-run' } }];
+    const unmoved = releaseReadiness(entries, {});
+    equal(unmoved.fullParityPassed, 1); equal(unmoved.acceptedProductionReplacements, 0);
+    const mixed = releaseReadiness(entries, { one: {}, two: {}, three: {} });
+    equal(mixed.replacedOwners, 3); equal(mixed.acceptedProductionReplacements, 1);
+    equal(mixed.cutoverRemaining, 1); equal(mixed.productionRemaining, 3);
+  });
+  test('an owner moves once; missing, duplicate, and extra registrations fail', () => {
+    const old = { id: 'command:X.Old', kind: 'command', source: 'src/Commands/Old.cs', symbol: 'X.Old' };
+    const next = { source: 'src/Commands/New.cs', symbol: 'X.New' };
+    const moved = { ...old, ...next }, overrides = { [old.id]: next };
+    checkOwners([old], [old]); checkOwners([old], [moved], overrides);
+    // A stable public entry can keep its identity when its only implementation is replaced.
+    checkOwners([old], [old], { [old.id]: { source: old.source, symbol: old.symbol } });
+    for (const actual of [[], [old, moved], [moved, moved], [old]]) throws(() => checkOwners([old], actual, overrides));
+    throws(() => checkOwners([old], [old], { 'unknown': next }));
   });
   test('minimal declaration extraction covers multiple entries and skips comments', () => {
     const source = 'namespace DT_Tools.Features.Sample { // [PatchFeature] class Fake {}\\n' +

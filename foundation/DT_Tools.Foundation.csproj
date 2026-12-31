@@ -21,6 +21,8 @@
     <Compile Include="Features/ChatHistory/Binding.cs" />
     <Compile Include="Features/ChatHistory/Feature.cs" />
     <Compile Include="Features/ChatHistory/GameView.cs" />
+    <Compile Include="../src/Features/ChatHistory/HistoryBuffer.cs" Link="Features/ChatHistory/HistoryBuffer.cs" />
+    <Compile Include="../src/Features/ChatHistory/HistoryCursor.cs" Link="Features/ChatHistory/HistoryCursor.cs" />
     <Compile Include="Features/ChatHistory/HistoryStore.cs" />
     <Compile Include="Features/ChatHistory/InputNavigation.cs" />
     <Compile Include="Features/ChatHistory/Patch.cs" />
@@ -42,6 +44,7 @@
     <Compile Include="Features/TabletQol/Patch.cs" />
     <Compile Include="Features/TabletQol/ScrollbarLease.cs" />
     <Compile Include="Features/TabletQol/Settings.cs" />
+    <Compile Include="../src/Features/TabletQol/TabletSettingsDefaults.cs" Link="Features/TabletQol/TabletSettingsDefaults.cs" />
     <Compile Include="Features/TabletQol/SettingsDispatch.cs" />
     <Compile Include="Features/StageMusic/Binding.cs" />
     <Compile Include="Features/StageMusic/Feature.cs" />

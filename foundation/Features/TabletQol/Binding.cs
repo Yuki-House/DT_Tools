@@ -2,6 +2,7 @@
 using System;
 using System.Threading;
 using BepInEx.Configuration;
+using Defaults = DT_Tools.Features.TabletQol.TabletSettingsDefaults;
 using DT_Tools.Foundation.Core;
 
 namespace DT_Tools.Foundation.Features.TabletQol
@@ -11,19 +12,19 @@ namespace DT_Tools.Foundation.Features.TabletQol
         internal static FeatureBinding Create(ConfigFile config, Action<string> warn)
         {
             const string section = "TabletQol";
-            var scrollbar = config.Bind(section, "Scrollbar", true, "显示滚动条");
-            var scrollbarChat = config.Bind(section, "ScrollbarChat", true, "聊天列表滚动条");
-            var scrollbarClue = config.Bind(section, "ScrollbarClue", true, "线索列表滚动条");
-            var barWidth = config.Bind(section, "BarWidth", 10, new ConfigDescription("宽度", new AcceptableValueRange<int>(4, 40)));
-            var barOffset = config.Bind(section, "BarOffset", 0, new ConfigDescription("边距", new AcceptableValueRange<int>(0, 60)));
-            var barAlwaysVisible = config.Bind(section, "BarAlwaysVisible", true, "常驻显示");
-            var barTrackClickPages = config.Bind(section, "BarTrackClickPages", true, "点击轨道翻页");
-            var confirmSubmit = config.Bind(section, "ConfirmSubmit", true, "提交线索前确认");
-            var confirmShowCard = config.Bind(section, "ConfirmShowCard", true, "确认栏显示所选线索卡");
-            var dimAlpha = config.Bind(section, "DimAlpha", .45f, new ConfigDescription("遮罩不透明度", new AcceptableValueRange<float>(0, 1)));
-            var panelColorHex = config.Bind(section, "PanelColorHex", "#22303F", "确认栏背景色");
-            var panelAlpha = config.Bind(section, "PanelAlpha", .86f, new ConfigDescription("确认栏不透明度", new AcceptableValueRange<float>(0, 1)));
-            var buttonAlpha = config.Bind(section, "ButtonAlpha", .85f, new ConfigDescription("按钮不透明度", new AcceptableValueRange<float>(.2f, 1)));
+            var scrollbar = config.Bind(section, nameof(Defaults.Scrollbar), Defaults.Scrollbar, "显示滚动条");
+            var scrollbarChat = config.Bind(section, nameof(Defaults.ScrollbarChat), Defaults.ScrollbarChat, "聊天列表滚动条");
+            var scrollbarClue = config.Bind(section, nameof(Defaults.ScrollbarClue), Defaults.ScrollbarClue, "线索列表滚动条");
+            var barWidth = config.Bind(section, nameof(Defaults.BarWidth), Defaults.BarWidth, new ConfigDescription("宽度", new AcceptableValueRange<int>(Defaults.BarWidthMin, Defaults.BarWidthMax)));
+            var barOffset = config.Bind(section, nameof(Defaults.BarOffset), Defaults.BarOffset, new ConfigDescription("边距", new AcceptableValueRange<int>(Defaults.BarOffsetMin, Defaults.BarOffsetMax)));
+            var barAlwaysVisible = config.Bind(section, nameof(Defaults.BarAlwaysVisible), Defaults.BarAlwaysVisible, "常驻显示");
+            var barTrackClickPages = config.Bind(section, nameof(Defaults.BarTrackClickPages), Defaults.BarTrackClickPages, "点击轨道翻页");
+            var confirmSubmit = config.Bind(section, nameof(Defaults.ConfirmSubmit), Defaults.ConfirmSubmit, "提交线索前确认");
+            var confirmShowCard = config.Bind(section, nameof(Defaults.ConfirmShowCard), Defaults.ConfirmShowCard, "确认栏显示所选线索卡");
+            var dimAlpha = config.Bind(section, nameof(Defaults.DimAlpha), Defaults.DimAlpha, new ConfigDescription("遮罩不透明度", new AcceptableValueRange<float>(Defaults.AlphaMin, Defaults.AlphaMax)));
+            var panelColorHex = config.Bind(section, nameof(Defaults.PanelColorHex), Defaults.PanelColorHex, "确认栏背景色");
+            var panelAlpha = config.Bind(section, nameof(Defaults.PanelAlpha), Defaults.PanelAlpha, new ConfigDescription("确认栏不透明度", new AcceptableValueRange<float>(Defaults.AlphaMin, Defaults.AlphaMax)));
+            var buttonAlpha = config.Bind(section, nameof(Defaults.ButtonAlpha), Defaults.ButtonAlpha, new ConfigDescription("按钮不透明度", new AcceptableValueRange<float>(Defaults.ButtonAlphaMin, Defaults.AlphaMax)));
             Settings Read() => new Settings(
                 scrollbar: scrollbar.Value,
                 scrollbarChat: scrollbarChat.Value,
@@ -49,7 +50,7 @@ namespace DT_Tools.Foundation.Features.TabletQol
             }
             void Disable() { unsubscribe?.Invoke(); unsubscribe = null; view.Disable(); }
             return new FeatureBinding(new Feature(Enable, Disable),
-                config.Bind(section, "Enabled", false, "平板列表滚动条与线索提交确认"));
+                config.Bind(section, nameof(Defaults.Enabled), Defaults.Enabled, "平板列表滚动条与线索提交确认"));
         }
 
         // Unity callbacks run on the main thread; do not touch pooled windows on a config-watcher thread.
@@ -59,7 +60,7 @@ namespace DT_Tools.Foundation.Features.TabletQol
             void Changed(object sender, SettingChangedEventArgs e)
             {
                 var key = e.ChangedSetting.Definition;
-                if (key.Section == section && key.Key != "Enabled") dispatch.Changed();
+                if (key.Section == section && key.Key != nameof(Defaults.Enabled)) dispatch.Changed();
             }
             config.SettingChanged += Changed;
             return () => { dispatch.Dispose(); config.SettingChanged -= Changed; };

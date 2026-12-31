@@ -11,27 +11,21 @@ namespace DT_Tools.Features.ChatHistory
 
     internal static class ChatHistoryStore
     {
-        private static readonly List<string> Global = new List<string>();
-        private static readonly List<string> InterphoneOpen = new List<string>();
+        private static readonly HistoryBuffer Global = new HistoryBuffer();
+        private static readonly HistoryBuffer InterphoneOpen = new HistoryBuffer();
 
-        public static int Count(ChatHistoryChannel channel) => Pool(channel).Count;
-
-        public static string At(ChatHistoryChannel channel, int index) => Pool(channel)[index];
+        public static IReadOnlyList<string> Entries(ChatHistoryChannel channel) => Pool(channel).Entries;
 
         public static void Record(ChatHistoryChannel channel, string message)
         {
             if (string.IsNullOrEmpty(message))
                 return;
-            List<string> pool = Pool(channel);
-            if (pool.Count > 0 && pool[pool.Count - 1] == message)
-                return;
-            pool.Add(message);
-            int max = ChatHistoryFeature.MaxHistory;
-            if (pool.Count > max)
-                pool.RemoveRange(0, pool.Count - max);
+            var pool = Pool(channel);
+            if (pool.TryAppend(message))
+                pool.TrimTo(ChatHistoryFeature.MaxHistory);
         }
 
-        private static List<string> Pool(ChatHistoryChannel channel)
+        private static HistoryBuffer Pool(ChatHistoryChannel channel)
         {
             switch (channel)
             {
