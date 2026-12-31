@@ -1,0 +1,139 @@
+/* 高危配置关闭确认弹窗样式（SkipLobbyElevator 等），使用全局主题变量 */
+.dlg-warn-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 9, 16, 0.76);
+  backdrop-filter: blur(6px);
+  animation: dlg-warn-fade 0.16s var(--ease);
+}
+
+.dlg-warn-box {
+  width: min(480px, 100%);
+  background: var(--surface-0);
+  border: 1px solid var(--accent-red);
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 70px -18px rgba(2, 10, 18, 0.85),
+              0 0 0 1px rgba(255, 82, 82, 0.18),
+              0 0 36px -12px rgba(255, 82, 82, 0.35);
+  overflow: hidden;
+  animation: dlg-warn-pop 0.18s var(--ease);
+}
+
+.dlg-warn-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  background: linear-gradient(90deg, rgba(255, 82, 82, 0.18), rgba(255, 82, 82, 0.04));
+  border-bottom: 1px solid rgba(255, 82, 82, 0.28);
+}
+
+.dlg-warn-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--accent-red);
+}
+
+.dlg-warn-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-0);
+  line-height: 1.4;
+}
+
+.dlg-warn-close {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.dlg-warn-close:hover { color: var(--text-0); border-color: var(--line-strong); }
+.dlg-warn-close svg { width: 15px; height: 15px; }
+
+.dlg-warn-body {
+  padding: 16px 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dlg-warn-lead {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: #ff8a8a;
+}
+
+.dlg-warn-detail {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-1);
+  white-space: pre-line;
+}
+
+.dlg-warn-tag {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-amber);
+  background: rgba(245, 197, 66, 0.1);
+  border: 1px solid rgba(245, 197, 66, 0.28);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.dlg-warn-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+}
+
+.dlg-warn-btn {
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.dlg-warn-btn.safe {
+  background: var(--accent-blue-btn);
+  border: 1px solid transparent;
+  color: #fff;
+}
+.dlg-warn-btn.safe:hover { filter: brightness(1.1); }
+
+.dlg-warn-btn.danger {
+  background: rgba(255, 82, 82, 0.1);
+  border: 1px solid rgba(255, 82, 82, 0.45);
+  color: #ff9a9a;
+}
+.dlg-warn-btn.danger:hover {
+  background: rgba(255, 82, 82, 0.22);
+  color: #ffc2c2;
+}
+
+@keyframes dlg-warn-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dlg-warn-pop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

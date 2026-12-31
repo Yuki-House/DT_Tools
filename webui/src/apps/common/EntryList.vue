@@ -4,6 +4,7 @@ import { splitDesc } from '../config/configUtils.js';
 
 const props = defineProps({
   entries: { type: Array, required: true },
+  sectionName: { type: String, default: '' },
 });
 const emit = defineEmits(['commit']);
 
@@ -20,7 +21,7 @@ function descOf(e) {
         <span v-if="descOf(e)" class="field-desc">{{ descOf(e) }}</span>
       </div>
       <div class="field-control">
-        <EntryControl :entry="e" @commit="v => emit('commit', e, v)" />
+        <EntryControl :entry="e" :section-name="sectionName" @commit="v => emit('commit', e, v)" />
       </div>
     </div>
     <div v-if="!entries.length" class="empty">无匹配字段。</div>

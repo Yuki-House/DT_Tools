@@ -1,8 +1,23 @@
 
+// 主线程写操作以异步任务提交：POST 立即返回 pending + taskId，
+// 这里持续轮询直到任务真正完成，避免主线程长帧导致的 5s 超时回包与延迟写错位。
+async function pollTask(taskId) {
+  const maxWait = 400; // 400 × 120ms ≈ 48s，防止主线程长期停摆时无限挂起
+  for (let i = 0; i < maxWait; i++) {
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const j = await request('/api/task?id=' + encodeURIComponent(taskId));
+    if (j.unauthorized || j.offline) return j;
+    if (!j.ok) return j;
+    if (j.done) return j.result || { ok: true };
+  }
+  return { ok: false, error: 'task timeout' };
+}
+
 async function request(path, opts = {}) {
+  const headers = { ...(opts.headers || {}), 'X-DT-Async-Tasks': '1' };
   let res;
   try {
-    res = await fetch(path, opts);
+    res = await fetch(path, { ...opts, headers });
   } catch {
     return { ok: false, error: 'network error', offline: true };
   }
@@ -12,7 +27,14 @@ async function request(path, opts = {}) {
   }
   const text = await res.text();
   try {
-    return JSON.parse(text);
+    const data = JSON.parse(text);
+    // 兼容两种异步提交响应：{ok:true,pending:true,taskId} 与 {ok:true,data:{pending:true,taskId}}
+    const pending = data && data.pending === true
+      ? data
+      : (data && data.data && data.data.pending === true ? data.data : null);
+    if (pending && pending.taskId != null)
+      return await pollTask(pending.taskId);
+    return data;
   } catch {
     return { ok: res.ok, error: text || 'HTTP ' + res.status };
   }
@@ -70,6 +92,7 @@ export const API = {
   matchStatsRemove: (steamId) => post('/api/matchstats/remove', { steamId }),
 
   banBoard: () => request('/api/banboard/state'),
+  banBoardRefresh: () => post('/api/banboard/refresh'),
 
   automationStatus: () => request('/api/automation/status'),
   automationHost: (enabled) => post('/api/automation/host', { enabled }),

@@ -13,6 +13,7 @@ namespace DT_Tools.Automation.AutoPickCharacter
         public static int Attempts;
         public static bool WaitingLogged;
         public static bool GaveUpLogged;
+        public static bool StagingPauseLogged;
 
         public static int LastLobbySyncedId = int.MinValue;
         public static float NextLobbyTryRealtime;
@@ -26,6 +27,7 @@ namespace DT_Tools.Automation.AutoPickCharacter
             Attempts = 0;
             WaitingLogged = false;
             GaveUpLogged = false;
+            StagingPauseLogged = false;
         }
 
         public static void ResetPhase()
@@ -35,6 +37,7 @@ namespace DT_Tools.Automation.AutoPickCharacter
             Attempts = 0;
             WaitingLogged = false;
             GaveUpLogged = false;
+            StagingPauseLogged = false;
         }
 
         public static void EnterLobby()

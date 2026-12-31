@@ -18,14 +18,24 @@ namespace DT_Tools.WebConsole
 
         private const int RunTimeoutMs = 5000;
 
-        private readonly Queue<PendingRequest> _pending = new Queue<PendingRequest>();
-        private readonly object _pendLock = new object();
         private HttpServer _server;
 
         public static void Post(Action action)
         {
             if (Instance == null || action == null) return;
             CoroutineHost.Post(action);
+        }
+
+        // HTTP 写接口统一入口：带 X-DT-Async-Tasks: 1 的新版前端走异步任务队列，
+        // 立即返回 pending taskId 并由 /api/task?id=... 轮询；旧版前端仍走同步路径，
+        // 避免把 pending 包装误当业务数据（如假人列表/角色下拉为空）。
+        public static object SubmitMain(Func<CommandResult> work, HttpListenerContext ctx)
+        {
+            if (Instance == null) return CommandResult.Fail("webconsole offline");
+            if (ctx == null || ctx.Request.Headers["X-DT-Async-Tasks"] != "1")
+                return RunOnMain(work);
+            long id = MainTaskQueue.Submit(work);
+            return new { ok = true, pending = true, taskId = id };
         }
 
         public static CommandResult RunOnMain(Func<CommandResult> work, int timeoutMs = RunTimeoutMs)
@@ -40,7 +50,7 @@ namespace DT_Tools.WebConsole
             CoroutineHost.Post(() =>
             {
                 if (timedOut)
-                    Log.Warn("WebConsole", "主线程动作在超时回包后仍被延迟执行（如 /api/dummy/create 的写操作可能已实际生效）——结果与用户预期可能背离。");
+                    Log.Warn("WebConsole", "主线程动作在超时回包后仍被延迟执行——结果与用户预期可能背离。");
                 DeferredCompletion.Begin(r =>
                 {
                     result = r;
@@ -169,12 +179,14 @@ namespace DT_Tools.WebConsole
             router.Add("POST", "/api/matchstats/clear", Api.MatchStatsApi.HandleClear);
             router.Add("POST", "/api/matchstats/remove", Api.MatchStatsApi.HandleRemove);
             router.Add("GET", "/api/banboard/state", Api.BanBoardApi.HandleState);
+            router.Add("POST", "/api/banboard/refresh", Api.BanBoardApi.HandleRefresh);
             router.Add("GET", "/api/dummy/state", Api.DummyApi.HandleState);
             router.Add("GET", "/api/dummy/characters", Api.DummyApi.HandleCharacters);
             router.Add("POST", "/api/dummy/create", Api.DummyApi.HandleCreate);
             router.Add("POST", "/api/dummy/remove", Api.DummyApi.HandleRemove);
             router.Add("POST", "/api/dummy/ready", Api.DummyApi.HandleReady);
             router.Add("POST", "/api/dummy/pick", Api.DummyApi.HandlePick);
+            router.Add("GET", "/api/task", Api.TaskApi.Handle);
             router.Add("GET", "/api/meta", Api.SystemApi.HandleMeta);
             router.Add("POST", "/api/game/exit", Api.SystemApi.HandleExit);
 
@@ -199,61 +211,36 @@ namespace DT_Tools.WebConsole
                 return;
             }
 
-            var pending = new PendingRequest
+            string session = ctx.Request.Headers["X-DT-Session"];
+            if (ctx.Request.Headers["X-DT-Async-Tasks"] != "1")
             {
-                Command = raw,
-                Session = ctx.Request.Headers["X-DT-Session"],
-                Done = new ManualResetEventSlim(false),
-            };
-            lock (_pendLock)
-                _pending.Enqueue(pending);
-
-            if (pending.Done.Wait(RunTimeoutMs))
-            {
-                HttpServer.WriteJson(ctx.Response, CommandResult.Success(pending.Result));
+                HttpServer.WriteJson(ctx.Response, RunOnMain(() => ExecuteCommandTextWithSession(raw, session)));
+                return;
             }
-            else
-            {
-                Log.Warn("WebConsole", $"命令 {RunTimeoutMs / 1000} 秒未被执行（主线程卡顿或失焦停摆？）：{pending.Command}");
-                HttpServer.WriteJson(ctx.Response, CommandResult.Fail("timeout"));
-            }
-
-            pending.Done.Dispose();
+            long id = MainTaskQueue.Submit(() => ExecuteCommandTextWithSession(raw, session));
+            HttpServer.WriteJson(ctx.Response, new { ok = true, pending = true, taskId = id });
         }
 
         private void Update()
         {
-            while (true)
-            {
-                PendingRequest pending;
-                lock (_pendLock)
-                {
-                    if (_pending.Count == 0) break;
-                    pending = _pending.Dequeue();
-                }
-                ExecuteOnMainThread(pending);
-            }
+            MainTaskQueue.Pump();
         }
 
-        private void ExecuteOnMainThread(PendingRequest pending)
+        private static CommandResult ExecuteCommandTextWithSession(string raw, string session)
         {
-            string raw = pending.Command ?? "";
-            string session = pending.Session;
             if (!string.IsNullOrEmpty(session))
                 CommandSession.Begin(session);
-            DeferredCompletion.Begin(r => Complete(pending, r));
             try
             {
-                Complete(pending, ExecuteCommandText(raw));
+                return ExecuteCommandText(raw);
             }
             catch (Exception ex)
             {
                 Log.Exception("WebConsole", ex, $"命令主线程执行异常: {raw}");
-                Complete(pending, CommandResult.Fail("command error"));
+                return CommandResult.Fail("command error");
             }
             finally
             {
-                DeferredCompletion.End();
                 if (!string.IsNullOrEmpty(session))
                     CommandSession.End();
             }
@@ -279,28 +266,6 @@ namespace DT_Tools.WebConsole
                 : Array.Empty<string>();
 
             return CommandRegistry.Execute(command, args);
-        }
-
-        private static void Complete(PendingRequest pending, CommandResult result)
-        {
-            if (result != null && result.IsDeferred)
-                return;
-            pending.Result = result;
-            try
-            {
-                pending.Done?.Set();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-
-        private sealed class PendingRequest
-        {
-            public string Command;
-            public string Session;
-            public ManualResetEventSlim Done;
-            public CommandResult Result;
         }
     }
 }

@@ -72,7 +72,7 @@ const logOpen = ref(false);
     </div>
 
     <div class="fields">
-      <EntryList :entries="filteredEntries" @commit="commitEntry" />
+      <EntryList :entries="filteredEntries" :section-name="section.section" @commit="commitEntry" />
     </div>
   </div>
 </template>

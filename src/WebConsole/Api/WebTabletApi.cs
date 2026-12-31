@@ -171,6 +171,7 @@ namespace DT_Tools.WebConsole.Api
             playerId = l.PlayerId,
             name = l.Name,
             avatar = l.Avatar,
+            color = l.Color,
             isMine = l.IsMine,
             isDead = l.IsDead,
             text = l.Text,
@@ -186,8 +187,10 @@ namespace DT_Tools.WebConsole.Api
             ownerId = c.OwnerId,
             ownerName = c.OwnerName,
             ownerAvatar = c.OwnerAvatar,
+            ownerColor = c.OwnerColor,
             who = c.Who,
             whoAvatar = c.WhoAvatar,
+            whoColor = c.WhoColor,
             where = c.Where,
             when = c.When,
             sentence = c.Sentence,
@@ -199,7 +202,7 @@ namespace DT_Tools.WebConsole.Api
         };
 
         private static void WriteMain(HttpListenerContext ctx, Func<CommandResult> work)
-            => HttpServer.WriteJson(ctx.Response, WebConsole.RunOnMain(work));
+            => HttpServer.WriteJson(ctx.Response, WebConsole.SubmitMain(work, ctx));
 
         private static long ParseLong(string raw)
             => long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long v) ? v : 0;

@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { dirtyState } from './composables/useConfigToolbar.js';
 import './styles/tokens.css';
+import './styles/WarningModal.css';
 
 createApp(App).mount('#app');
 

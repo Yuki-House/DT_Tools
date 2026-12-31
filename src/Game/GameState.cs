@@ -12,6 +12,12 @@ namespace DT_Tools.Game
                && state != EGameState.NoneState
                && state != EGameState.PickCharacter;
 
+        // 0.2.6 的 UIManager.StartLoadingAfter 会在 Lobby→PickCharacter 等切换前
+        // 插入电梯出发等 staged transition，期间服务端 _pickReady 仍为 false。
+        // 自动化应暂停发包，避免把有限的重试次数浪费在演出期。
+        public static bool IsStagedTransition()
+            => Managers.UI != null && Managers.UI.IsStagingTransition;
+
         public static bool TryGetState(out EGameState state)
         {
             state = EGameState.NoneState;

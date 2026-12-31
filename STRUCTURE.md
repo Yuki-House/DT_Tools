@@ -12,14 +12,14 @@ DT_Tools/
 ├── skills/                adhd-ste、occam-razor、untrusted-input-security
 ├── src/                   插件项目、核心、功能、命令、自动化与控制台
 │   ├── Core/              Engine、配置、特性、日志、路径与协程宿主
-│   ├── Features/          101 个功能目录、328 个源文件
+│   ├── Features/          102 个功能目录、330 个源文件
 │   ├── Commands/          42 个命令目录与 7 个基础设施文件、共 54 条命令
 │   ├── Automation/        4 个自动化模块与宿主、驱动，共 22 个源文件
-│   ├── WebConsole/        HTTP/WebSocket 控制台与 MCP 桥接，共 41 个源文件
+│   ├── WebConsole/        HTTP/WebSocket 控制台与 MCP 桥接，共 44 个源文件
 │   ├── Game/              游戏侧封装、Gamepad/ 与 WebTablet/
 │   └── WebUI/             WebUI 构建产物（构建生成，已被忽略）
 ├── tests/tools/           开发辅助工具
-├── webui/                 WebUI 源码（Vite + Vue 3，89 个文件）
+├── webui/                 WebUI 源码（Vite + Vue 3，98 个文件）
 ├── AGENTS.md
 ├── LICENSE
 └── .gitignore
@@ -38,7 +38,7 @@ DT_Tools/
 | `src/Core/Log/` | 日志条目、命令会话标识与环形缓冲实现。 |
 | `src/Core/DtPaths.cs`、`src/Core/CoroutineHost.cs` | 配置目录路径与主线程协程宿主。 |
 | `src/Core/Reflect.cs`、`src/Core/Json/Json.cs` | 反射成员访问辅助与轻量 JSON 序列化。 |
-| `src/Features/` | 101 个功能目录、328 个源文件；每个目录按功能声明、补丁、运行时逻辑、状态与界面拆分。 |
+| `src/Features/` | 102 个功能目录、330 个源文件；每个目录按功能声明、补丁、运行时逻辑、状态与界面拆分。 |
 | `src/Features/MatchStats/` | 对局统计（`FeatureSide.Both`，默认关闭）。房主侧：`GameRoom.StartTotalResult` 后置补丁在每局结束时按 `Managers.Player.GetRosterSteamId` 汇总每名参与者的最终阵营（`EPlayerColor`：White / Black / Dark）、`Define.EPlayerResultType.Winner` 胜负与用过的 `Player.Name`；`Armory.AcquireWeapon` 前置/后置补丁在「原本空手 + `WeaponFromArmory` 为真」时记为自拔刀（黑幕递刀走 `InsertWeapon`，不计数）；`GameRoom.GameStart` 清空本局标记。客户端侧（`ClientInfer`）：`AwardHistory.Record` 后置补丁从 `S_SEND_TOTAL_RESULT` 还原阵营（`Type` + 是否在 `WinPlayers`，黑幕看 `MastermindId`，超时判负用 `KnownBlackIds` 兜底）；自拔刀以 `S_AWARD_RECORD` 广播写入的 `AwardMirror.WeaponPickupCount` 为主信号（`Armory.AcquireWeapon` 自拔即 `OnWeaponPickup`，黑幕取刀也计数但被 `color == Black` 过滤），并以结算包 `AwardIds` 含 `Define.EBonusAward.Initiative`、`UI_GameScene.SetBlackIntroInfo(byHand=false)` 本机标记兜底。胜率口径：白方 = 结算时仍为白方，黑方 = 黑刀 + 黑幕；自拔刀率 = 自拔刀局数 / 非黑幕局数。累计数据存 `matchstats/stats.json`（玩家累计 + 最近对局明细），`WebConsole/Api/MatchStatsApi` 提供 `state` / `clear` / `remove`，WebUI「对局统计」按主用 ID 简化呈现、其余 ID 展开，支持曾用 ID 关键字与 SteamId 搜索。 |
 | `src/Features/FakeHandItem/` | 伪造手持外观：纯客户端发送 `C_MODIFY_PLAYER`（`ChangeHandItem`）；优先级为真实 `Inventory.Hand` → 真实 `Inventory.Weapon`（发武器对象 ID 让它常驻显示）→ 配置 TargetDataId（用同 DataId 的真实物品对象 ID 伪造，来源依次为地面 `ItemHolder`、房主 `Server.Game.ItemManager.Items`、非房主 `Server.Game.ItemMirror`）；大厅/选角/生存均生效、任意阵营，保留存活/观战/附身/平板/状态门闩，大厅奖杯由原生 `PublicInfo.HandItemId` 直接展示时不覆盖；三态状态机避免重复发包；下拉数据源复用 `ItemPools.Full`（排除平板 4001、问号花 5001）；1015 与 1032/1033/1034 等风险项仅在下拉标签与日志提示，不阻止使用。 |
 | `src/Features/DoorLockServer/` | 锁门服务端功能：配置声明、放行身份枚举、门交互拦截与迁移恢复；0.2.6 官方移除擦除（Erase）系统后，锁门消费改为 MOD 自管冷却（按玩家记录 unscaledTime，换局清空，Interval=0 无冷却）。 |
@@ -53,16 +53,17 @@ DT_Tools/
 | `src/Features/UnlockCostumes/` | 皮肤全解锁：拦截 `SteamInventorySource.HasItem`，对 `PlayerCostume.ShopItemDefs`（31021/31031）恒真，贯通商店皮肤页的拥有判定、锁定遮罩与切换按钮；不写入获得时间戳。 |
 | `src/Features/BanBoard/` | 封神榜（官方封禁名单查看，`FeatureSide.Both`，**默认开启**）：`SteamBanGuard.Tick` 后置补丁驱动 `BanBoardLogic`，与官方同口径分页下载 Steam 排行榜「BanList」（条目 score=封禁到期 Unix 时间戳，score ≤ Steam 服务器时间即名单到头），缓存于内存字典并按配置间隔（默认 300 秒）刷新；失败放行设计（超时/网络错误保留旧名单、60 秒重试）。`WebConsole/Api/BanBoardApi` 提供 `/api/banboard/state`（总数、最后更新、拉取状态、自己是否在榜及到期时间、按到期时间升序的条目列表），WebUI「封神榜」（`apps/banboard/BanBoardApp.vue`，Dock 图标 gavel）展示生效中/已过期状态、到期时间与剩余倒计时、SteamId 搜索与自己在榜高亮。只读展示，不影响官方封禁行为。 |
 | `src/Features/BanBypass/` | 封禁防护（`FeatureSide.Both`，**默认开启**，两个子开关均默认 true——封禁弹窗的关闭按钮就是直接退出游戏，必须进游戏前就生效）：官方 0.2.6 的 `SteamBanGuard` 完全在客户端本地执行（名单来自 Steam 排行榜，票据校验向 Steam 验证 PublisherIssuedBan，官方无服务器端拦截），本功能两项独立开关。「无视自己的封禁」：`IsBanned` getter 后置补丁恒置 false（官方 Tick 弹窗/强制踢回大厅、UIManager Esc 占用、UI_LobbyScene 弹窗守卫全链路解除）+ `Check` 前置补丁跳过票据校验（名单型与票据型封禁均免疫，官方名单仍后台正常刷新）。「公开自己的房间」：`IsListed` 前置补丁恒返回 false——名单判定唯一入口一盖三：原版 `GameRoom.HandleEnterPlayer`（ErrorSteamBanned 放行）、`SteamLobbyManager.IsBlockedLobby`/`OnLobbyEnter`（列表不再隐藏被封房主的房间）、`IsBanned` 内部（名单型自踢解除）；MOD 的 SpectatorJoin / LobbyMaxPlayers 复刻链调用同一入口自动一并放行。对未装 MOD 的客户端无效（其仍会自行过滤）。注意：BepInEx 配置文件已存在旧值时默认值不生效，需在配置中手动改一次或删除对应条目。 |
+| `src/Features/SkipLobbyElevator/` | 跳过大厅电梯出发演出（客户端，**默认开启**）：0.2.6 在 `Lobby→PickCharacter` 之间插入 `UIManager.StartLoadingAfter` 的 staged transition（电梯登梯演出），期间锁 `CanControl=false`、`_stagedState`、关闭全部游戏内 UI 且 `IsStagingTransition` 令 ESC 失效，把 `C_COMPLETE_PACKET` 推迟 18~21s，导致服务端 `_pickReady` 未就绪、`AutoPickCharacter` 的 20 次重试（1.2+20×0.8=17.2s）在演出结束前耗尽而卡死选角；同时 `PlayDeparture.BuildRiders/FindPath` 是 O(N³) 寻路，人数与碰撞盒越多主线程阻塞越久（实测 9.8s 单帧卡顿、WebConsole 主线程动作 5s 超时）。两个前缀补丁分别短路 `LobbyElevator.PlayDeparture`（跳过寻路/灯光/HUD 准备）与 `UIManager.StartLoadingAfter`（先 `cancel` 即 `LobbyElevator.AbortDeparture` 复位电梯门与全员乘梯状态，再直接 `StartLoading(state)` 回到 0.2.5 路径）。仅本地表现；WebUI 配置页在关闭 `[SkipLobbyElevator] Enabled` 时弹出 `WarningModal`（样式见 `webui/src/styles/WarningModal.css`），明确警示「关闭此选项会导致游戏在电梯演出时不稳定（可能卡死或崩溃）」，需确认后才真正关闭。 |
 | `src/Commands/` | 命令层：`CommandRegistry`、`CommandContext`、`CommandResult`、`CommandTokenizer`、`DeferredCompletion`、`ICommand`、`AudioSourceArgs` 七个基础设施文件，以及 42 个命令目录、共 54 条命令。 |
-| `src/Automation/` | 自动化子系统：`AutomationHost` 总开关与 `AutomationRunner` 每帧驱动，`AutoAcquireWeapon`、`AutoPickCharacter`、`AutoReady`、`AutoSpawnPoint` 四个模块，共 22 个源文件。 |
-| `src/WebConsole/` | WebConsole 子系统：HTTP/WebSocket 服务器、鉴权、静态文件、更新服务，`Api/` 下 16 个接口实现，`Mcp/` 下 MCP 桥接与 5 个工具，共 40 个源文件。 |
+| `src/Automation/` | 自动化子系统：`AutomationHost` 总开关与 `AutomationRunner` 每帧驱动，`AutoAcquireWeapon`、`AutoPickCharacter`、`AutoReady`、`AutoSpawnPoint` 四个模块，共 22 个源文件。其中 `AutoPickCharacter` 在发包前检查 `GameState.IsStagedTransition()`（`UIManager.IsStagingTransition`）：0.2.6 电梯出发演出期间暂停发包、不消耗 `MaxAttempts` 且把阶段计时归零，演出结束后重新按 `DelaySeconds` 计时，因此关闭 `SkipLobbyElevator` 恢复官方演出时也不会再因 17.2s 预算被 18~21s 演出吃光而卡死选角。 |
+| `src/WebConsole/` | WebConsole 子系统：HTTP/WebSocket 服务器、鉴权、静态文件、更新服务，`Api/` 下 19 个源文件，`Mcp/` 下 MCP 桥接与 5 个工具，共 44 个源文件。`MainTaskQueue` + `Api/TaskApi` 实现主线程写操作异步任务化：`SubmitMain` 立即返回顶层 `{ok:true,pending:true,taskId}`，`WebConsole.Update` 调用 `MainTaskQueue.Pump` 在 Unity 主线程按 FIFO 安全执行（兼容 `DeferredCompletion`），前端 `api.js` 自动轮询 `/api/task?id=...` 直至完成；`/api/run` 与 Dummy/Gamepad/Mp3/WebTablet 写接口通过请求头 `X-DT-Async-Tasks: 1` 协商走此链路，消除主线程长帧时 5s 超时回包与写操作延迟落地的错位；未带协商头的旧版前端自动回退同步 `RunOnMain`，避免把 `pending` 包装误当业务数据（如假人角色下拉为空）。同步 `RunOnMain` 亦保留给 MCP 桥接。 |
 | `src/WebUI/` | WebUI 构建产物目录，由 `npm run build` 生成，部署到插件目录的 `WebUI/`；不纳入版本库。 |
 | `src/Game/` | 游戏侧访问封装：26 个通用辅助类、`Gamepad/` 手柄输入子系统 19 个文件与 `WebTablet/` 平板数据层 5 个文件。 |
 | `src/Game/WebTablet/` | 平板数据层：快照模型、缓存存储、对象读取、头像映射与文案格式化。 |
 | `src/NuGet.Config` | NuGet 源指向 YumeHatsuyuki 镜像。 |
 | `Managed/` | 存放游戏原始托管程序集，共 167 个 dll，约 48.85 MB。 |
 | `libs/` | 预留第三方依赖库目录，当前只有 `.gitkeep`。 |
-| `webui/` | WebUI 源码：Vite + Vue 3，包含 75 个 `src/` 文件、8 个 `public/` 文件与构建配置，构建输出到 `src/WebUI/`。 |
+| `webui/` | WebUI 源码：Vite + Vue 3，包含 85 个 `src/` 文件、8 个 `public/` 文件与 5 个根目录文件，构建输出到 `src/WebUI/`。`api.js` 统一带 `X-DT-Async-Tasks: 1` 并兼容顶层与 `data` 内两种 `pending` 包装，自动轮询 `/api/task`（400 次 × 120ms 超时保护）；`apps/common/WarningModal.vue` + `styles/WarningModal.css` 提供高危配置关闭确认弹窗。 |
 | `skills/` | 指令文件目录，包含 `adhd-ste`、`occam-razor`、`untrusted-input-security` 三个 `SKILL.md`。 |
 | `tests/tools/mcp-verify.ps1` | 验证游戏内 MCP 桥接的 PowerShell 脚本，覆盖 initialize、tools/list、工具调用、错误路径与鉴权。 |
 | `tests/tools/nextmusic-dl.mjs` | Node.js 脚本，从 nextmusic 接口按音质参数下载音频文件。 |
@@ -89,13 +90,13 @@ DT_Tools/
 | `.github/workflows/build.yml`、`.github/workflows/release.yml` | 已跟踪 |
 | `.gitignore`、`LICENSE` | 已跟踪 |
 | `src/DT_Tools.csproj`、`src/Plugin.cs`、`src/Log.cs`、`src/Core/` 下 20 个源文件、`src/NuGet.Config` | 已跟踪 |
-| `src/Features/` 下 99 个目录、323 个源文件 | 已跟踪 |
+| `src/Features/` 下 102 个目录、330 个源文件 | 已跟踪 |
 | `src/Commands/` 下 42 个目录与 7 个基础设施文件、共 149 个源文件 | 已跟踪 |
 | `src/Automation/` 下 22 个源文件 | 已跟踪 |
-| `src/WebConsole/` 下 41 个源文件 | 已跟踪 |
+| `src/WebConsole/` 下 44 个源文件 | 已跟踪 |
 | `src/Game/` 下 50 个源文件（含 `Gamepad/` 与 `WebTablet/`） | 已跟踪 |
 | `src/Features/SitOnChairs/data/` 下 7 个数据文件 | 已跟踪 |
-| `webui/` 下 89 个文件（含 `node_modules/` 被忽略） | 已跟踪 |
+| `webui/` 下 98 个文件（含 `node_modules/` 被忽略） | 已跟踪 |
 | `src/WebUI/` | 构建产物，已忽略 |
 | `libs/.gitkeep` | 已跟踪 |
 | `tests/tools/` 下 6 个文件 | 已跟踪 |

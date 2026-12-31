@@ -725,7 +725,7 @@ namespace DT_Tools.WebConsole.Api
         }
 
         private static void WriteMain(HttpListenerContext ctx, Func<CommandResult> work)
-            => HttpServer.WriteJson(ctx.Response, WebConsole.RunOnMain(work));
+            => HttpServer.WriteJson(ctx.Response, WebConsole.SubmitMain(work, ctx));
 
         private static int ReadInt(JObject body, string key)
         {

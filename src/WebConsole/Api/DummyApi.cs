@@ -98,7 +98,7 @@ namespace DT_Tools.WebConsole.Api
         }
 
         private static void WriteMain(HttpListenerContext ctx, Func<CommandResult> work)
-            => HttpServer.WriteJson(ctx.Response, WebConsole.RunOnMain(work));
+            => HttpServer.WriteJson(ctx.Response, WebConsole.SubmitMain(work, ctx));
 
         private static CommandResult Op(bool ok, string error, string text, object data)
         {

@@ -10,6 +10,27 @@ namespace DT_Tools.Automation.AutoPickCharacter
     {
         public static void AutoPick()
         {
+            // 0.2.6 的电梯出发演出（staged transition）会把 C_COMPLETE_PACKET 推迟 18~21s，
+            // 期间服务端 _pickReady=false，所有 C_PICK_CHARACTER 都会被忽略。
+            // 演出期间不发包、不消耗 Attempts，并把阶段计时归零，演出结束后重新按 DelaySeconds 计时。
+            if (GameState.IsStagedTransition())
+            {
+                AutoPickCharacterState.PhaseEnterRealtime = -1f;
+                if (!AutoPickCharacterState.StagingPauseLogged)
+                {
+                    Log.Info<AutoPickCharacterModule>(
+                        "检测到大厅出发演出（staged transition），暂停自动发包，等演出结束后重新计时");
+                    AutoPickCharacterState.StagingPauseLogged = true;
+                }
+                return;
+            }
+
+            if (AutoPickCharacterState.StagingPauseLogged)
+            {
+                AutoPickCharacterState.StagingPauseLogged = false;
+                Log.Info<AutoPickCharacterModule>("出发演出已结束，恢复自动发包");
+            }
+
             float delay = Mathf.Max(0f, AutoPickCharacterModule.DelaySeconds);
             if (AutoPickCharacterState.PhaseEnterRealtime < 0f)
                 AutoPickCharacterState.PhaseEnterRealtime = Time.realtimeSinceStartup;

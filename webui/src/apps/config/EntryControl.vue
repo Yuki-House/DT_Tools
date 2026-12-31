@@ -2,10 +2,12 @@
 import { ref, computed, watch } from 'vue';
 import { normalizeOptions, isNumberType } from './configUtils.js';
 import FileBrowser from '../common/FileBrowser.vue';
+import WarningModal from '../common/WarningModal.vue';
 import IconFolderOpen from '~icons/tabler/folder-open';
 
 const props = defineProps({
   entry: { type: Object, required: true },
+  sectionName: { type: String, default: '' },
 });
 const emit = defineEmits(['commit']);
 
@@ -46,8 +48,24 @@ function commit() {
   emit('commit', v);
 }
 
-function toggleBool() {
-  emit('commit', !props.entry.value);
+const showDisableWarning = ref(false);
+const isSkipElevatorEnabled = computed(() =>
+  props.sectionName === 'SkipLobbyElevator' && props.entry.key === 'Enabled');
+
+function toggleBool(e) {
+  const next = !props.entry.value;
+  if (next === false && isSkipElevatorEnabled.value) {
+    // 还原 checkbox 视觉状态，等用户确认后再真正提交
+    e.target.checked = !!props.entry.value;
+    showDisableWarning.value = true;
+    return;
+  }
+  emit('commit', next);
+}
+
+function confirmDisable() {
+  showDisableWarning.value = false;
+  emit('commit', false);
 }
 </script>
 
@@ -92,6 +110,18 @@ function toggleBool() {
     @change="commit"
     @keydown.enter="commit"
   >
+
+  <WarningModal
+    v-if="showDisableWarning"
+    title="关闭「跳过电梯出发演出」？"
+    tag="[SkipLobbyElevator] Enabled"
+    lead="关闭此选项会导致游戏在电梯演出时不稳定（可能卡死或崩溃）。"
+    detail="0.2.6 的大厅电梯出发演出会在主线程同步执行高开销寻路（8 人实测单帧卡顿约 10 秒），并把选角回包推迟 18~21 秒，可能造成选角卡死、假人创建与 WebUI 操作错位。除非你明确想观看官方演出，否则建议保持开启。"
+    cancel-text="保持开启（推荐）"
+    confirm-text="我已知晓风险，仍要关闭"
+    @cancel="showDisableWarning = false"
+    @confirm="confirmDisable"
+  />
 </template>
 
 <style scoped>
