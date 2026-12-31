@@ -1,0 +1,19 @@
+<!-- 作用：以真实 HarmonyX 框架验证聊天历史观察点；原生 UI 使用内存夹具。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net7.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants>$(DefineConstants);REAL_HARMONY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="HarmonyX" Version="2.16.1" />
+    <Compile Include="../FoundationChatHistory/NativeFixture.cs" Link="NativeFixture.cs" />
+    <Compile Include="../../../foundation/Core/FeatureRegistry.cs" Link="FeatureRegistry.cs" />
+    <Compile Include="../../../foundation/Features/ChatHistory/Feature.cs" Link="Feature.cs" />
+    <Compile Include="../../../foundation/Features/ChatHistory/HistoryStore.cs" Link="HistoryStore.cs" />
+    <Compile Include="../../../foundation/Features/ChatHistory/InputNavigation.cs" Link="InputNavigation.cs" />
+    <Compile Include="../../../foundation/Features/ChatHistory/GameView.cs" Link="GameView.cs" />
+    <Compile Include="../../../foundation/Features/ChatHistory/Patch.cs" Link="Patch.cs" />
+  </ItemGroup>
+</Project>

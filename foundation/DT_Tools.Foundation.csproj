@@ -10,11 +10,54 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Plugin.cs" />
+    <Compile Include="FeatureManifest.cs" />
+    <Compile Include="Core/FeatureHost.cs" />
     <Compile Include="Core/FeatureRegistry.cs" />
+    <Compile Include="Features/AlwaysShowPing/Binding.cs" />
     <Compile Include="Features/AlwaysShowPing/Feature.cs" />
     <Compile Include="Features/AlwaysShowPing/PingDisplay.cs" />
     <Compile Include="Features/AlwaysShowPing/GameView.cs" />
     <Compile Include="Features/AlwaysShowPing/Patch.cs" />
+    <Compile Include="Features/ChatHistory/Binding.cs" />
+    <Compile Include="Features/ChatHistory/Feature.cs" />
+    <Compile Include="Features/ChatHistory/GameView.cs" />
+    <Compile Include="Features/ChatHistory/HistoryStore.cs" />
+    <Compile Include="Features/ChatHistory/InputNavigation.cs" />
+    <Compile Include="Features/ChatHistory/Patch.cs" />
+    <Compile Include="Features/LobbyScreenVideo/Binding.cs" />
+    <Compile Include="Features/LobbyScreenVideo/Feature.cs" />
+    <Compile Include="Features/LobbyScreenVideo/GameView.cs" />
+    <Compile Include="Features/LobbyScreenVideo/Patch.cs" />
+    <Compile Include="Features/LobbyScreenVideo/Playback.cs" />
+    <Compile Include="Features/TypewriterFloat/Binding.cs" />
+    <Compile Include="Features/TypewriterFloat/BubbleTiming.cs" />
+    <Compile Include="Features/TypewriterFloat/Feature.cs" />
+    <Compile Include="Features/TypewriterFloat/GameView.cs" />
+    <Compile Include="Features/TypewriterFloat/Patch.cs" />
+    <Compile Include="Features/TabletQol/Binding.cs" />
+    <Compile Include="Features/TabletQol/ConfirmView.cs" />
+    <Compile Include="Features/TabletQol/Confirmation.cs" />
+    <Compile Include="Features/TabletQol/Feature.cs" />
+    <Compile Include="Features/TabletQol/GameView.cs" />
+    <Compile Include="Features/TabletQol/Patch.cs" />
+    <Compile Include="Features/TabletQol/ScrollbarLease.cs" />
+    <Compile Include="Features/TabletQol/Settings.cs" />
+    <Compile Include="Features/TabletQol/SettingsDispatch.cs" />
+    <Compile Include="Features/StageMusic/Binding.cs" />
+    <Compile Include="Features/StageMusic/Feature.cs" />
+    <Compile Include="Features/StageMusic/GameView.cs" />
+    <Compile Include="Features/StageMusic/Patch.cs" />
+    <Compile Include="Features/StageMusic/Playback.cs" />
+    <Compile Include="Features/MatchStats/Binding.cs" />
+    <Compile Include="Features/MatchStats/Feature.cs" />
+    <Compile Include="Features/MatchStats/GameView.cs" />
+    <Compile Include="Features/MatchStats/Patch.cs" />
+    <Compile Include="Features/MatchStats/ResultStore.cs" />
+    <Compile Include="Features/ShowTrueName/Binding.cs" />
+    <Compile Include="Features/ShowTrueName/Feature.cs" />
+    <Compile Include="Features/ShowTrueName/GameView.cs" />
+    <Compile Include="Features/ShowTrueName/NamePolicy.cs" />
+    <Compile Include="Features/ShowTrueName/Patch.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BepInEx.Analyzers" Version="1.0.8" PrivateAssets="all" />
@@ -26,6 +69,13 @@
     <Reference Include="UnityEngine"><HintPath>$(GameManaged)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(GameManaged)/UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.Physics2DModule"><HintPath>$(GameManaged)/UnityEngine.Physics2DModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(GameManaged)/UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(GameManaged)/UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.VideoModule"><HintPath>$(GameManaged)/UnityEngine.VideoModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(GameManaged)/UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestModule"><HintPath>$(GameManaged)/UnityEngine.UnityWebRequestModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule"><HintPath>$(GameManaged)/UnityEngine.UnityWebRequestAudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.TextMeshPro"><HintPath>$(GameManaged)/Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

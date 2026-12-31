@@ -1,10 +1,8 @@
-// 作用：注册独立本机功能、绑定配置、协调启停与卸载；不实现功能业务逻辑。
+// 作用：启动明确登记的新版本地功能宿主，并负责卸载；不定义功能配置或业务逻辑。
 using System;
 using System.Threading;
 using BepInEx;
-using BepInEx.Configuration;
 using DT_Tools.Foundation.Core;
-using DT_Tools.Foundation.Features.AlwaysShowPing;
 
 namespace DT_Tools.Foundation
 {
@@ -12,42 +10,18 @@ namespace DT_Tools.Foundation
     [BepInIncompatibility("DT_Tools")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        private FeatureRegistry _registry;
-        private ConfigEntry<bool> _enabled;
-        private ConfigEntry<float> _interval;
-        private SynchronizationContext _mainContext;
-        private int _mainThread;
+        private FeatureHost _host;
 
         private void Awake()
         {
-            _mainThread = Thread.CurrentThread.ManagedThreadId;
-            _mainContext = SynchronizationContext.Current;
-            _enabled = Config.Bind("AlwaysShowPing", "Enabled", false, "延迟常显");
-            _interval = Config.Bind("AlwaysShowPing", "RefreshInterval", 1f,
-                new ConfigDescription("刷新间隔（秒）", new AcceptableValueRange<float>(0.2f, 5f)));
-            _registry = new FeatureRegistry();
-            _registry.Register(new Feature(() => _interval.Value, message => Logger.LogWarning(message)));
-            _enabled.SettingChanged += OnEnabledChanged;
-            ApplyEnabled();
-        }
-
-        private void OnEnabledChanged(object sender, EventArgs args)
-        {
-            if (Thread.CurrentThread.ManagedThreadId == _mainThread) ApplyEnabled();
-            else if (_mainContext != null) _mainContext.Post(_ => ApplyEnabled(), null);
-            else Logger.LogWarning("主线程上下文不可用，重新加载插件后生效。");
-        }
-
-        private void ApplyEnabled()
-        {
-            if (_registry == null) return;
-            if (Thread.CurrentThread.ManagedThreadId != _mainThread)
+            _host = new FeatureHost(SynchronizationContext.Current,
+                message => Logger.LogWarning(message), message => Logger.LogError(message));
+            try { FeatureManifest.Register(_host, Config, message => Logger.LogWarning(message)); }
+            catch (Exception ex)
             {
-                Logger.LogWarning("无法在 Unity 主线程应用配置，请重新加载插件。");
-                return;
+                Logger.LogError($"功能注册失败：{ex}");
+                Shutdown();
             }
-            try { _registry.SetEnabled("AlwaysShowPing", _enabled.Value); }
-            catch (Exception ex) { Logger.LogError($"延迟常显启停失败：{ex}"); }
         }
 
         private void OnApplicationQuit() => Shutdown();
@@ -55,11 +29,10 @@ namespace DT_Tools.Foundation
 
         private void Shutdown()
         {
-            if (_enabled != null) _enabled.SettingChanged -= OnEnabledChanged;
-            var registry = _registry;
-            _registry = null;
-            if (registry == null) return;
-            try { registry.Dispose(); }
+            var host = _host;
+            _host = null;
+            if (host == null) return;
+            try { host.Dispose(); }
             catch (Exception ex) { Logger.LogError($"卸载失败：{ex}"); }
         }
     }

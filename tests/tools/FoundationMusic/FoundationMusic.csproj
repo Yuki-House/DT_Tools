@@ -1,0 +1,10 @@
+<!-- 作用：将正式的阶段音乐状态机接入控制台验证；不加载 Unity 或音频文件。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net7.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../foundation/Features/StageMusic/Playback.cs" Link="Playback.cs" />
+  </ItemGroup>
+</Project>

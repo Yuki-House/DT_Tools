@@ -65,20 +65,19 @@ node --test tests/tools/Architecture/verify.test.mjs
 ```text
 foundation/
 ├── DT_Tools.Foundation.csproj  显式编译白名单
-├── Plugin.cs                   配置与启停入口
-├── Core/FeatureRegistry.cs     注册与归属、失败回滚、释放
-└── Features/AlwaysShowPing/
-    ├── Feature.cs              单一功能入口
-    ├── PingDisplay.cs          显示状态和刷新策略
-    ├── GameView.cs             本机游戏 UI 适配
-    └── Patch.cs                原生 HUD 挂钩及归属
+├── Plugin.cs                   生命周期入口
+├── FeatureManifest.cs          显式注册清单
+├── Core/                       注册、主线程启停与资源归属
+├── Features/<Name>/            独立功能及配置绑定、原生适配、纯逻辑
+└── migration.json              旧入口逐项迁移和验收状态
 ```
 
-独立程序集不引用旧插件源码，只包含本机延迟展示；大厅仍由原生界面负责，非大厅原型只显示本地数字，完整视觉与位置待实机验收。未经独立实机验收不替换旧项目或发行包；不与旧 `DT_Tools` 同时加载。不存在需求的入口不预先创建文件夹。单独测试：
+各功能独立拥有状态，跨模块共享数据须通过明确的不可变契约；不引用其他功能实现。独立程序集不引用旧插件源码，不与旧 `DT_Tools` 同时加载；未达到完整迁移与实机验收前不替换正式发行。当前迁移及验证范围以清单为准。
 
 ```sh
 dotnet build foundation/DT_Tools.Foundation.csproj -c Release
-dotnet run --project tests/tools/FoundationLifecycle -c Release
-dotnet run --project tests/tools/FoundationPing -c Release
-node --test tests/tools/Architecture/foundation.test.mjs
+node --test tests/tools/Architecture/foundation.test.mjs tests/tools/Architecture/migration.test.mjs
+node tests/tools/Architecture/migration.test.mjs --report
 ```
+
+每个 `tests/tools/Foundation*` 工程对应独立功能或生命周期契约；真实游戏验证单独记录。严格迁移验收门（`MIGRATION_READY=1`）未通过时，不能称完整迁移。

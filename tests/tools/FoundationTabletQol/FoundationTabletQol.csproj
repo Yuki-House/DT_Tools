@@ -1,0 +1,10 @@
+<!-- 作用：校验本机确认状态与原生入口的交接；不加载 Unity。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net7.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../foundation/Features/TabletQol/Confirmation.cs" Link="Confirmation.cs" />
+    <Compile Include="../../../foundation/Features/TabletQol/ScrollbarLease.cs" Link="ScrollbarLease.cs" />
+    <Compile Include="../../../foundation/Features/TabletQol/Settings.cs" Link="Settings.cs" />
+    <Compile Include="../../../foundation/Features/TabletQol/SettingsDispatch.cs" Link="SettingsDispatch.cs" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,3 @@
-// 作用：检查独立地基的编译清单与静态依赖边界；不替代 C# 语义或运行时审计。
 import { deepStrictEqual, match } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const projectFile = 'DT_Tools.Foundation.csproj';
 const foundation = fileURLToPath(new URL('../../../foundation/', import.meta.url));
 
-// 别名、隐式游戏类型与反射仍需代码审查。
+// These checks enforce simple source/manifest conventions, not a C# or MSBuild
+// dependency analysis. Aliases, implicit game types and reflection need review.
 function check(project, files) {
   const errors = [];
   const xml = project.replace(/<!--[\s\S]*?-->/g, '');
@@ -25,20 +25,27 @@ function check(project, files) {
     errors.push(projectFile + ': Compile Include paths must be unique, explicit, local source files');
   if ([...compile].sort().join('\n') !== [...files.keys()].sort().join('\n'))
     errors.push(projectFile + ': Compile Include list must match the foundation source files');
+  const composition = files.has('FeatureManifest.cs') ? 'FeatureManifest.cs' : 'Plugin.cs';
   for (const [path, source] of files) {
     const code = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
     const owner = path.match(/^Features\/(\w+)\//)?.[1];
     const fail = message => errors.push(path + ': ' + message);
     if (/\bDT_Tools\.(?!Foundation\b)/.test(code) || /\busing\s+(?:\w+\s*=\s*)?(?:global::)?DT_Tools\s*;/.test(code))
       fail('dependency on old plugin');
-    if (path !== 'Plugin.cs') {
+    if (path !== composition) {
       for (const [, name] of code.matchAll(/\b(?:DT_Tools\.Foundation\.)?Features(?:\.(\w+))?/g)) {
         if (!owner || name !== owner) fail('dependency on another feature or feature namespace');
       }
     }
-    if (path !== 'Plugin.cs' && !/^Features\/\w+\/(?:GameView|Patch)\.cs$/.test(path)
-        && /\b(?:UnityEngine|UnityEditor|Unity|TMPro|Steamworks|BepInEx|BaseUnityPlugin|MonoBehaviour|GameObject)\b/.test(code))
+    const adapter = /^Features\/\w+\/(?:GameView|Patch)\.cs$/.test(path) ||
+      /^Features\/TabletQol\/(?:ConfirmView|ScrollbarLease)\.cs$/.test(path);
+    const config = path === 'Core/FeatureHost.cs' || path === 'FeatureManifest.cs' || /^Features\/\w+\/Binding\.cs$/.test(path);
+    if (path !== 'Plugin.cs' && !adapter && /\b(?:UnityEngine|UnityEditor|Unity|TMPro|Steamworks|BaseUnityPlugin|MonoBehaviour|GameObject)\b/.test(code))
       fail('platform dependency outside Patch, GameView or plugin composition root');
+    if (path !== 'Plugin.cs' && /\bBepInEx\b/.test(config ? code.replace(/\bBepInEx\.Configuration\b/g, '') : code))
+      fail('BepInEx host dependency outside composition; only typed configuration is allowed in bindings');
+    if (!/^Features\/\w+\/Patch\.cs$/.test(path) && /(?:^|[;{}\n])\s*(?:(?:private|public|internal|protected)\s+)?static\s+(?!readonly\b|class\b|partial\b)(?:[\w.<>?,\[\] ]+)\s+\w+\s*(?:;|=(?!=|>))/m.test(code))
+      fail('mutable static field outside a module native hook');
     if ((path.startsWith('Core/') || path.endsWith('/PingDisplay.cs'))
         && /\b(?:HarmonyLib|HarmonyPatch|Harmony)\b/.test(code))
       fail('patch dependency in pure core/display');
@@ -61,12 +68,17 @@ test('foundation source respects independent compile and module boundaries', () 
 });
 
 const fixtures = new Map([
-  ['Plugin.cs', 'using DT_Tools.Foundation.Features.Sample;'],
+  ['Plugin.cs', 'using BepInEx; using DT_Tools.Foundation.Core;'],
+  ['FeatureManifest.cs', 'using BepInEx.Configuration; using DT_Tools.Foundation.Features.Sample;'],
+  ['Core/FeatureHost.cs', 'using BepInEx.Configuration; namespace DT_Tools.Foundation.Core {}'],
   ['Core/Registry.cs', 'using System; namespace DT_Tools.Foundation.Core {}'],
   ['Features/Sample/Feature.cs', 'namespace DT_Tools.Foundation.Features.Sample {}'],
   ['Features/Sample/GameView.cs', 'using UnityEngine; namespace DT_Tools.Foundation.Features.Sample {}'],
   ['Features/Sample/Patch.cs', 'using HarmonyLib; using UnityEngine; namespace DT_Tools.Foundation.Features.Sample {}'],
-  ['Features/Sample/PingDisplay.cs', 'namespace DT_Tools.Foundation.Features.Sample {}']
+  ['Features/Sample/PingDisplay.cs', 'namespace DT_Tools.Foundation.Features.Sample {}'],
+  ['Features/Sample/Binding.cs', 'using BepInEx.Configuration; namespace DT_Tools.Foundation.Features.Sample {}'],
+  ['Features/TabletQol/ConfirmView.cs', 'using UnityEngine; namespace DT_Tools.Foundation.Features.TabletQol {}'],
+  ['Features/TabletQol/ScrollbarLease.cs', 'using UnityEngine.UI; namespace DT_Tools.Foundation.Features.TabletQol {}']
 ]);
 const manifest = '<Project><EnableDefaultCompileItems>false</EnableDefaultCompileItems>' +
   [...fixtures.keys()].map(path => '<Compile Include="' + path + '" />').join('') + '</Project>';
@@ -83,7 +95,14 @@ test('reject cross-feature, old plugin, or platform dependencies outside adapter
   for (const [path, code, error] of [
     ['Features/Sample/Feature.cs', 'using Other = DT_Tools.Foundation.Features.Other;', /another feature/],
     ['Core/Registry.cs', 'DT_Tools.Foundation.Features.Sample.Feature f;', /another feature/],
-    ['Core/Registry.cs', 'using BepInEx;', /platform dependency/],
+    ['Core/Registry.cs', 'using BepInEx;', /host dependency/],
+    ['Features/Sample/Binding.cs', 'using UnityEngine;', /platform dependency/],
+    ['Features/TabletQol/ConfirmView.cs', 'using DT_Tools.Foundation.Features.Sample;', /another feature/],
+    ['Features/Sample/Feature.cs', 'using UnityEngine;', /platform dependency/],
+    ['Features/Sample/Binding.cs', 'using BepInEx.Logging;', /host dependency/],
+    ['Core/FeatureHost.cs', 'using BepInEx;', /host dependency/],
+    ['Plugin.cs', 'using DT_Tools.Foundation.Features.Sample;', /another feature/],
+    ['Core/Registry.cs', 'class Registry { private static object Shared = new object(); }', /mutable static/],
     ['Features/Sample/Feature.cs', 'using UnityEngine;', /platform dependency/],
     ['Core/Registry.cs', 'using DT_Tools.Core;', /old plugin/],
     ['Features/Sample/PingDisplay.cs', 'using UnityEngine;', /platform dependency/]
