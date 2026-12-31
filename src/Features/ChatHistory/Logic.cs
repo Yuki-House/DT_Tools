@@ -54,73 +54,37 @@ namespace DT_Tools.Features.ChatHistory
 
     internal static class ChatHistoryMounter
     {
-        private static ChatHistoryHost _host;
-
-        public static void EnsureHost()
+        public static void BindExisting()
         {
-            if (_host != null)
-                return;
-            var go = new GameObject("ChatHistoryMounter");
-            UnityEngine.Object.DontDestroyOnLoad(go);
-            _host = go.AddComponent<ChatHistoryHost>();
+            foreach (var chat in UnityEngine.Object.FindObjectsByType<UI_TrialChat>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                Bind(chat);
+            foreach (var popup in UnityEngine.Object.FindObjectsByType<UI_ChatDevicePopup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                Bind(popup);
         }
 
-        public static void Shutdown()
+        public static void DisableExisting()
         {
-            if (_host != null)
-            {
-                UnityEngine.Object.Destroy(_host.gameObject);
-                _host = null;
-            }
-            foreach (var navigator in UnityEngine.Object.FindObjectsByType<ChatHistoryNavigator>(UnityEngine.FindObjectsSortMode.None))
-                UnityEngine.Object.Destroy(navigator);
+            // Destroy 会延迟到帧尾；同帧重新启用时必须能复用原组件。
+            foreach (var navigator in UnityEngine.Object.FindObjectsByType<ChatHistoryNavigator>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                navigator.enabled = false;
         }
 
-        private static void ScanAll()
+        public static void Bind(UI_TrialChat chat)
         {
-            foreach (var chat in UnityEngine.Object.FindObjectsByType<UI_TrialChat>(UnityEngine.FindObjectsSortMode.None))
-            {
-                var input = Traverse.Create(chat).Field<TMP_InputField>("_input").Value;
-                var source = chat.GetComponentInParent<UI_TrialEvent>() != null
-                    ? ChatHistorySource.Tablet
-                    : ChatHistorySource.ChatBar;
-                Ensure(input, source, ChatHistoryChannel.GlobalChat);
-            }
-            foreach (var popup in UnityEngine.Object.FindObjectsByType<UI_ChatDevicePopup>(UnityEngine.FindObjectsSortMode.None))
-            {
-                var input = Traverse.Create(popup).Field<TMP_InputField>("_input").Value;
-                if (input == null)
-                    continue;
-                Ensure(input, ChatHistorySource.Interphone, ChatHistoryChannel.InterphoneOpen);
-            }
-        }
-
-        private static void Ensure(TMP_InputField input, ChatHistorySource source, ChatHistoryChannel channel)
-        {
+            var input = Traverse.Create(chat).Field<TMP_InputField>("_input").Value;
             if (input == null)
                 return;
-            var navigator = input.gameObject.GetComponent<ChatHistoryNavigator>();
-            if (navigator == null)
-            {
-                navigator = input.gameObject.AddComponent<ChatHistoryNavigator>();
-                navigator.Bind(input, source);
-            }
-            navigator.Channel = channel;
+            var source = chat.GetComponentInParent<UI_TrialEvent>(true) != null
+                ? ChatHistorySource.Tablet
+                : ChatHistorySource.ChatBar;
+            Util.GetOrAddComponent<ChatHistoryNavigator>(input.gameObject).Bind(input, source, ChatHistoryChannel.GlobalChat);
         }
 
-        private sealed class ChatHistoryHost : MonoBehaviour
+        public static void Bind(UI_ChatDevicePopup popup)
         {
-            private float _nextScanAt;
-
-            private void Update()
-            {
-                if (!Engine.Enabled<ChatHistoryFeature>())
-                    return;
-                if (Time.unscaledTime < _nextScanAt)
-                    return;
-                _nextScanAt = Time.unscaledTime + 0.5f;
-                ScanAll();
-            }
+            var input = Traverse.Create(popup).Field<TMP_InputField>("_input").Value;
+            if (input != null)
+                Util.GetOrAddComponent<ChatHistoryNavigator>(input.gameObject).Bind(input, ChatHistorySource.Interphone, ChatHistoryChannel.InterphoneOpen);
         }
     }
 
@@ -133,12 +97,12 @@ namespace DT_Tools.Features.ChatHistory
         private int _index;
         private string _draft = "";
 
-        public ChatHistoryChannel Channel { set => _channel = value; }
-
-        public void Bind(TMP_InputField input, ChatHistorySource source)
+        public void Bind(TMP_InputField input, ChatHistorySource source, ChatHistoryChannel channel)
         {
             _input = input;
             _source = source;
+            _channel = channel;
+            enabled = true;
         }
 
         private void OnEnable()

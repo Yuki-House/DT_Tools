@@ -25,6 +25,15 @@ namespace DT_Tools.Game.WebTablet
         public bool IsDead;
         public string Text;
         public int PhotoKey;
+
+        internal WebTabletLine ExpiredPhoto()
+        {
+            var entry = (WebTabletLine)MemberwiseClone();
+            entry.Kind = WebTabletKind.Chat;
+            entry.Text = "［照片已过期］";
+            entry.PhotoKey = 0;
+            return entry;
+        }
     }
 
     public sealed class WebTabletClue

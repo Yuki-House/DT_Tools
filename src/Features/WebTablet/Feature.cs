@@ -12,6 +12,10 @@ namespace DT_Tools.Features.WebTablet
         Author = "梦初雪")]
     public sealed class WebTabletFeature
     {
-        private static void OnDisabled() => WebTabletStore.Reset();
+        private static void OnDisabled()
+        {
+            WebTabletPhotoPatch.Detach();
+            WebTabletStore.Reset();
+        }
     }
 }

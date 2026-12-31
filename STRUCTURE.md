@@ -18,7 +18,7 @@ DT_Tools/
 │   ├── WebConsole/        HTTP/WebSocket 控制台与 MCP 桥接，共 44 个源文件
 │   ├── Game/              游戏侧封装、Gamepad/ 与 WebTablet/
 │   └── WebUI/             WebUI 构建产物（构建生成，已被忽略）
-├── tests/tools/           开发辅助工具
+├── tests/tools/           开发辅助工具与独立回归夹具
 ├── webui/                 WebUI 源码（Vite + Vue 3，98 个文件）
 ├── AGENTS.md
 ├── LICENSE
@@ -44,8 +44,8 @@ DT_Tools/
 | `src/Features/DoorLockServer/` | 锁门服务端功能：配置声明、放行身份枚举、门交互拦截与迁移恢复；0.2.6 官方移除擦除（Erase）系统后，锁门消费改为 MOD 自管冷却（按玩家记录 unscaledTime，换局清空，Interval=0 无冷却）。 |
 | `src/Features/SabotageButtonUnlock/` | 破坏按钮解锁功能：身份判定、按钮与冷却显示、按键输入、门锁客户端文案；通过反射调用 `DeviceBase.IsInteractSabotageState()`。 |
 | `src/Features/SteamQuitFix/` | 退出票据修复：本体 `SteamManager.OnApplicationQuit` 先调用 `SteamAPI.Shutdown`，`Managers.OnDestroy` 之后才取消 WebAPI 票据，触发 `Steamworks is not initialized` 并跳过 `_voice.OnDestroy`；补丁在关停前取消票据，并对关停后的 `InvalidOperationException` 兜底。 |
-| `src/Features/WebTablet/` | 平板增强功能：聊天、线索、照片、拍照预算与对局状态的页面注入。 |
-| `src/Features/ChatHistory/` | 聊天历史导航；0.2.0 移除了密语频道，仅保留全局聊天与对讲机公开频道。 |
+| `src/Features/WebTablet/` | 平板增强功能：聊天、线索、已公开提交的照片、拍照预算与对局状态的页面注入；照片仅通过正式发布事件入库。 |
+| `src/Features/ChatHistory/` | 聊天历史导航；启用时补挂既有窗口，后续由窗口初始化与打开事件驱动，保留全局聊天与公开对讲机历史。 |
 | `src/Features/BlackKillNotify/` | 黑方击杀通报；0.2.0 密语改为无线电，客户端与房主均通过无线电通道发送战报。 |
 | `src/Features/GhostInteract/` | 幽灵交互；设备对话仅保留公开频道，私聊参数与密语记录已移除。 |
 | `src/Features/TypewriterFloat/` | 打字机消息浮文化；0.2.0 移除了密语气泡 UI，改为插件自建画布浮文。 |
@@ -69,6 +69,8 @@ DT_Tools/
 | `tests/tools/mcp-verify.ps1` | 验证游戏内 MCP 桥接的 PowerShell 脚本，覆盖 initialize、tools/list、工具调用、错误路径与鉴权。 |
 | `tests/tools/nextmusic-dl.mjs` | Node.js 脚本，从 nextmusic 接口按音质参数下载音频文件。 |
 | `tests/tools/suggest-tags/` | `net7.0` 控制台工具，`PackageReference` 为 `Microsoft.CodeAnalysis.CSharp` 5.9.0，`NuGet.Config` 指向 YumeHatsuyuki 镜像。程序按旧布局读取 `DT_Tools/DT_Tools.csproj` 与 `tools/suggest-tags/game-map.json`，该路径与新布局不一致。 |
+| `tests/tools/ChatHistoryHarness/` | 链接实际聊天历史源码，在内存生命周期夹具中验证启停、键盘导航与空闲查询。 |
+| `tests/tools/WebTabletPhoto/` | 链接实际照片事件与缓存源码，在模拟发布事件中验证去重、缓存上限与会话切换。 |
 | `.github/workflows/build.yml` | 在 `main` 与版本分支上配置 .NET 与 Node，构建 `src/DT_Tools.csproj`（含 `webui/` 前端构建），上传 `DT_Tools.dll` 与 `WebUI/`。 |
 | `.github/workflows/release.yml` | 响应 `v*` tag，按 `src/DT_Tools.csproj` 的 `Version` 校验 tag 与 `main` 历史，构建后将 `DT_Tools.dll` 与 `WebUI/` 打包为 `DT_Tools-<tag>.zip` 并创建 Release。 |
 
@@ -100,11 +102,9 @@ DT_Tools/
 | `webui/` 下 98 个文件（含 `node_modules/` 被忽略） | 已跟踪 |
 | `src/WebUI/` | 构建产物，已忽略 |
 | `libs/.gitkeep` | 已跟踪 |
-| `tests/tools/` 下 6 个文件 | 已跟踪 |
+| `tests/tools/` 下 10 个文件（含两套独立回归夹具） | 已跟踪 |
 | `Managed/` 下 167 个 dll | 已跟踪 |
 | `AGENTS.md` | 未跟踪 |
 | `skills/` 下 3 个 `SKILL.md` | 未跟踪 |
 
-`.gitignore` 规则为 `src/bin/`、`src/obj/`、`src/WebUI/`。这些目录是本地构建产物，已被忽略；`webui/node_modules/` 由 `webui/.gitignore` 忽略。
-
-当前分支为 `main`。
+`.gitignore` 规则为 `src/bin/`、`src/obj/`、`src/WebUI/`。这些目录是本地构建产物，已被忽略；`webui/node_modules/` 与 `tests/**/bin/`、`tests/**/obj/` 为本地生成目录，已忽略。

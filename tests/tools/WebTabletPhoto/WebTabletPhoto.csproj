@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net7.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/Features/WebTablet/Patch.Photo.cs" Link="PhotoPatch.cs" />
+    <Compile Include="../../../src/Game/WebTablet/WebTabletModels.cs" Link="Models.cs" />
+    <Compile Include="../../../src/Game/WebTablet/WebTabletStore.cs" Link="Store.cs" />
+  </ItemGroup>
+</Project>

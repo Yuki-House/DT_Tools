@@ -16,7 +16,7 @@ namespace DT_Tools.Game.WebTablet
         private static readonly List<WebTabletClue> _clues = new List<WebTabletClue>();
         private static readonly HashSet<string> _keys = new HashSet<string>();
         private static readonly Dictionary<int, byte[]> _photos = new Dictionary<int, byte[]>();
-        private static readonly Queue<int> _photoOrder = new Queue<int>();
+        private static readonly HashSet<(int Player, bool HostId, int Id)> _publishedPhotos = new HashSet<(int, bool, int)>();
         private static long _seq;
         private static int _photoSeq;
         private static int _epoch = 1;
@@ -30,10 +30,7 @@ namespace DT_Tools.Game.WebTablet
             lock (_sync)
             {
                 if (dedupeKey != null && !TryAddKey($"line:{_round}:{dedupeKey}")) return;
-                line.Round = _round;
-                line.Seq = ++_seq;
-                _lines.Add(line);
-                while (_lines.Count > MaxLines) _lines.RemoveAt(0);
+                AddLineLocked(line);
             }
         }
 
@@ -49,16 +46,41 @@ namespace DT_Tools.Game.WebTablet
             }
         }
 
-        public static int AddPhoto(byte[] jpeg)
+        internal static void AddPublishedPhoto(int hostId, int shotKey, byte[] jpeg, WebTabletLine line)
         {
+            if (jpeg == null || jpeg.Length == 0 || line == null) return;
             lock (_sync)
             {
-                int key = ++_photoSeq;
-                _photos[key] = jpeg;
-                _photoOrder.Enqueue(key);
-                while (_photoOrder.Count > MaxPhotos) _photos.Remove(_photoOrder.Dequeue());
-                return key;
+                bool hasHostId = hostId != 0;
+                // 单次对局超过上限时暂停新增照片，不能清空去重集而使旧照片重现。
+                if (_publishedPhotos.Count >= MaxDedupeKeys || !_publishedPhotos.Add((line.PlayerId, hasHostId, hasHostId ? hostId : shotKey))) return;
+                line.Kind = WebTabletKind.Photo;
+                line.PhotoKey = ++_photoSeq;
+                _photos.Add(line.PhotoKey, jpeg);
+                AddLineLocked(line);
+
+                if (_photos.Count <= MaxPhotos) return;
+                int index = _lines.FindIndex(entry => entry.Kind == WebTabletKind.Photo);
+                var old = _lines[index];
+                _photos.Remove(old.PhotoKey);
+                _lines[index] = old.ExpiredPhoto();
+                _epoch++;
             }
+        }
+
+        internal static void EndPhotoSession()
+        {
+            lock (_sync) _publishedPhotos.Clear();
+        }
+
+        private static void AddLineLocked(WebTabletLine line)
+        {
+            line.Round = _round;
+            line.Seq = ++_seq;
+            _lines.Add(line);
+            if (_lines.Count <= MaxLines) return;
+            if (_lines[0].PhotoKey != 0) _photos.Remove(_lines[0].PhotoKey);
+            _lines.RemoveAt(0);
         }
 
         public static byte[] GetPhoto(int key)
@@ -139,6 +161,7 @@ namespace DT_Tools.Game.WebTablet
                 _stateCode = "";
                 _stateLabel = "";
                 _photoReadyTick = 0;
+                _publishedPhotos.Clear();
                 _round = 1;
             }
         }
@@ -167,7 +190,6 @@ namespace DT_Tools.Game.WebTablet
         {
             _lines.Clear();
             _photos.Clear();
-            _photoOrder.Clear();
             _keys.RemoveWhere(k => k.StartsWith("line:", StringComparison.Ordinal));
         }
 
