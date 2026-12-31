@@ -79,9 +79,12 @@ namespace DT_Tools.Commands.GiveDrink
             new ItemDef { Aliases = new[]{ "bell" }, Id = Define.ITEM_ID_BELL, Label = "铃铛", Group = "大厅专用道具" },
             new ItemDef { Aliases = new[]{ "syringe_potion" }, Id = Define.ITEM_ID_SYRINGE_POTION, Label = "注射药水", Group = "大厅专用道具" },
             new ItemDef { Aliases = new[]{ "smaho", "phone", "tablet" }, Id = Define.ITEM_SMAHO, Label = "手机", Group = "手机/平板" },
-            new ItemDef { Aliases = new[]{ "lantern" }, Id = Define.ITEM_ID_LANTERN, Label = "白灯笼", Group = "灯笼" },
-            new ItemDef { Aliases = new[]{ "lantern_red" }, Id = Define.ITEM_ID_LANTERN_RED, Label = "红灯笼", Group = "灯笼" },
-            new ItemDef { Aliases = new[]{ "lantern_blue" }, Id = Define.ITEM_ID_LANTERN_BLUE, Label = "蓝灯笼", Group = "灯笼" },
+            new ItemDef { Aliases = new[]{ "lantern" }, Id = Define.ITEM_ID_LANTERN, Label = "白灯笼/提灯（lantern 默认）", Group = "照明" },
+            new ItemDef { Aliases = new[]{ "lantern_red" }, Id = Define.ITEM_ID_LANTERN_RED, Label = "红灯笼", Group = "照明" },
+            new ItemDef { Aliases = new[]{ "lantern_blue" }, Id = Define.ITEM_ID_LANTERN_BLUE, Label = "蓝灯笼", Group = "照明" },
+            // 0.2.6 新增：手电筒（官方仅 ≥7 人局经储物柜发放，此处直接发放不受限制；手持使用在 4002/4003 间切换）
+            new ItemDef { Aliases = new[]{ "flashlight", "torch", "light" }, Id = Define.ITEM_ID_FLASH_LIGHT, Label = "手电筒·开（flashlight 默认）", Group = "照明" },
+            new ItemDef { Aliases = new[]{ "flashlight_off", "torch_off" }, Id = Define.ITEM_ID_FLASH_LIGHT_OFF, Label = "手电筒·关", Group = "照明" },
             new ItemDef { Aliases = new[]{ "question_flower", "questionflower" }, Id = Define.ITEM_ID_QUESTION_FLOWER, Label = "问号花", Group = "特殊" },
         };
 

@@ -63,10 +63,7 @@ namespace DT_Tools.Commands.Power
 
             foreach (var fusebox in targets)
             {
-                if (fusebox.DeviceInfo.MissionType != -1)
-                    fusebox.StartMission();
-
-                fusebox.Interact(null, new global::Packet());
+                ForceDisconnect(fusebox);
             }
 
             int after = deviceManager.GetDisconnectFuseCount();
@@ -80,6 +77,32 @@ namespace DT_Tools.Commands.Power
 
             ctx.Warn($"停电未触发：当前断开电箱 {after} 个（需要 {RequiredDisconnectedFuses} 个）。");
             return CommandResult.Fail("blackout not triggered", new { disconnected = after });
+        }
+
+        /// <summary>
+        /// 复刻 0.2.6 <c>Fusebox.DisconnetCable</c> 的服务端效果。
+        /// 原方法对 player == null 直接 return（且要求 Dark/Black 阵营），命令没有真实玩家身份，
+        /// 走 Interact 通道永远无效；改为按原方法顺序直接操作状态：
+        /// IsLight=false → RefreshLight(isDisconnect:true) → StateList[0]=9999 → 广播与任务清理。
+        /// 不复刻 RecordSpecialClue / AwardManager.OnBlackout：两者都需要真实玩家归属。
+        /// </summary>
+        private static void ForceDisconnect(global::Server.Game.Fusebox fusebox)
+        {
+            // IsLight 是 private set，用 Traverse 写入（GetDisconnectFuseCount 以 !IsLight 统计，必须先置 false 再 RefreshLight）
+            HarmonyLib.Traverse.Create(fusebox).Property("IsLight").SetValue(false);
+            global::Server.Game.AreaManager.Instance.RefreshLight(isDisconnect: true);
+
+            fusebox.DeviceInfo.StateList[0] = 9999;
+            fusebox.DeviceInfo.StateList[2] = 0;
+            fusebox.DeviceInfo.MissionType = 0;
+            fusebox.DeviceInfo.IsInfected = false;
+            fusebox.BroadcastState();
+            global::Server.Game.GameRoom.Instance.SendSabotageMission(
+                ESchoolMission.ScFusebox, fusebox.ID, fusebox.DeviceInfo.Pos, isAdd: false);
+
+            // 与原方法一致：断开第 2 个电箱时清空全部待执行的电箱破坏任务
+            if (global::Server.Game.DeviceManager.Instance.GetDisconnectFuseCount() == 2)
+                global::Server.Game.DeviceManager.Instance.ClearFuseboxSabotage();
         }
 
         public static CommandResult RestorePower(CommandContext ctx)

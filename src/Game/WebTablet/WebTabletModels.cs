@@ -20,6 +20,7 @@ namespace DT_Tools.Game.WebTablet
         public int PlayerId;
         public string Name;
         public string Avatar;
+        public string Color;
         public bool IsMine;
         public bool IsDead;
         public string Text;
@@ -34,8 +35,10 @@ namespace DT_Tools.Game.WebTablet
         public int OwnerId;
         public string OwnerName;
         public string OwnerAvatar;
+        public string OwnerColor;
         public string Who;
         public string WhoAvatar;
+        public string WhoColor;
         public string Where;
         public string When;
         public string Sentence;

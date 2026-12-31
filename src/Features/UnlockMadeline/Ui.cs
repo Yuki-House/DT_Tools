@@ -118,9 +118,20 @@ namespace DT_Tools.Features.UnlockMadeline
                 dict.TryGetValue(StandingBaseKey, out var mb))
                 Put(dict, "Medelin_standing_base.sprite", mb);
 
-            UnlockMadelineState.Statement = CreateScaledSprite(
-                orig, FaceSourceRect, FaceOutSize, FaceOutSize, out UnlockMadelineState.StatementTex);
-            Put(dict, "Madeline_statement.sprite", UnlockMadelineState.Statement);
+            // 0.2.6 官方补了带描边的正式脸 Pin，优先用官方资源；缺失时回退立绘手裁脸。
+            if (dict.TryGetValue("pin_statement_Mastermind.sprite", out var officialStatement) &&
+                officialStatement is Sprite officialStatementSprite)
+            {
+                UnlockMadelineState.Statement = officialStatementSprite;
+                UnlockMadelineState.StatementTex = null;
+                Put(dict, "Madeline_statement.sprite", officialStatementSprite);
+            }
+            else
+            {
+                UnlockMadelineState.Statement = CreateScaledSprite(
+                    orig, FaceSourceRect, FaceOutSize, FaceOutSize, out UnlockMadelineState.StatementTex);
+                Put(dict, "Madeline_statement.sprite", UnlockMadelineState.Statement);
+            }
 
             int nw = Mathf.RoundToInt(orig.width * DiscordScale);
             int nh = Mathf.RoundToInt(orig.height * DiscordScale);

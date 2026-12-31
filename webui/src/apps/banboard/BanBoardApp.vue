@@ -9,6 +9,8 @@ const entries = ref([]);
 const total = ref(0);
 const lastUpdated = ref(0);
 const refreshing = ref(false);
+const steamReady = ref(true);
+const nextIn = ref(0);
 const enabled = ref(true);
 const fetchError = ref('');
 const steamId = ref('');
@@ -30,13 +32,22 @@ async function reload() {
   }
   fetchError.value = data.error || '';
   enabled.value = data.enabled !== false;
+  steamReady.value = data.steamReady !== false;
   refreshing.value = !!data.refreshing;
+  nextIn.value = data.nextIn ?? 0;
   total.value = data.total || 0;
   lastUpdated.value = data.lastUpdated || 0;
   steamId.value = data.steamId ? String(data.steamId) : '';
   selfListed.value = !!data.selfListed;
   selfExpiresAt.value = data.selfExpiresAt || 0;
   entries.value = data.entries || [];
+}
+
+async function forceRefresh() {
+  loading.value = true;
+  const res = await API.banBoardRefresh();
+  if (res && res.message) fetchError.value = res.message;
+  await reload();
 }
 
 const filtered = computed(() => {
@@ -64,12 +75,27 @@ function remain(expiresAt) {
   return `${m} 分`;
 }
 
-function updatedAtText() {
-  if (!lastUpdated.value) return '尚未拉取';
-  const ago = Math.floor((Date.now() / 1000 - lastUpdated.value) / 60);
-  if (ago <= 0) return '刚刚';
-  if (ago < 60) return `${ago} 分钟前`;
-  return fmtTime(lastUpdated.value);
+function fmtTimeFull(unix) {
+  const d = new Date(unix * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function fmtClock(secondsFromNow) {
+  const d = new Date(Date.now() + secondsFromNow * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+// 状态文案：任何情况下都是精确表述——有时间给时间（带秒），没数据就精确说明当前状态与预计时刻。
+function summaryText() {
+  const base = `名单 ${total.value} 人 · 展示 ${filtered.value.length}`;
+  if (lastUpdated.value) return `${base} · 更新于 ${fmtTimeFull(lastUpdated.value)}`;
+  if (!enabled.value) return `${base} · 拉取已停用`;
+  if (!steamReady.value) return `${base} · 未拉取：等待 Steam 就绪`;
+  if (refreshing.value) return `${base} · 未拉取：正在拉取`;
+  if (nextIn.value > 0) return `${base} · 未拉取：预计 ${fmtClock(nextIn.value)} 自动拉取`;
+  return `${base} · 未拉取`;
 }
 
 onMounted(() => {
@@ -87,10 +113,10 @@ onUnmounted(() => clearInterval(poll));
         <input v-model="query" class="search" type="search" placeholder="搜索 SteamId…">
       </div>
       <div class="toolbar-right">
-        <span class="summary">名单 {{ total }} 人 · 展示 {{ filtered.length }} · 更新于 {{ updatedAtText() }}</span>
+        <span class="summary">{{ summaryText() }}</span>
         <span v-if="refreshing" class="pill refreshing">拉取中…</span>
         <span v-else-if="selfListed" class="pill self-banned" :title="`到期 ${fmtTime(selfExpiresAt)}`">我在榜 · 剩 {{ remain(selfExpiresAt) }}</span>
-        <button class="tb-btn" title="等待下一轮自动刷新（间隔见配置）" @click="reload">
+        <button class="tb-btn" title="立即重新拉取名单" @click="forceRefresh">
           <IconRefresh :class="{ spin: loading || refreshing }" />
         </button>
       </div>
@@ -99,11 +125,14 @@ onUnmounted(() => clearInterval(poll));
     <div v-if="!enabled" class="banner">
       封神榜未开启：在「DT 配置 → BanBoard」把 Enabled 打开后自动拉取名单。
     </div>
+    <div v-else-if="!steamReady" class="banner warn">
+      Steam 尚未就绪，名单拉取暂缓——进入游戏主界面后会自动开始。
+    </div>
     <div v-if="fetchError" class="banner warn">{{ fetchError }}</div>
 
     <div v-if="!entries.length" class="panel-empty">
       <IconGavel class="empty-icon" />
-      <div>{{ query.trim() ? '没有匹配的 SteamId。' : '名单为空或尚未拉取。官方把封禁名单放在 Steam 排行榜「BanList」上，开启功能后自动分页下载。' }}</div>
+      <div>{{ query.trim() ? '没有匹配的 SteamId。' : refreshing ? '正在拉取名单…' : nextIn > 0 ? `下一轮自动拉取：约 ${Math.ceil(nextIn)} 秒后。点击右上角刷新可立即拉取。` : '名单为空或尚未拉取。官方把封禁名单放在 Steam 排行榜「BanList」上，开启功能后自动分页下载。' }}</div>
     </div>
 
     <div v-else class="board">

@@ -1,4 +1,4 @@
-import { avatarSrc, personalColor } from './tabletAvatars.js';
+import { avatarSrc } from './tabletAvatars.js';
 import { chatBody, groupByRound, orderClues, singleLine } from './tabletFormat.js';
 import { API } from '../../api.js';
 
@@ -294,7 +294,7 @@ function chatMessageBlock(l, avatarMap, photoMap, measure) {
         roundRect(ctx, bx + 0.5, by + 0.5, bubbleW - 1, bubbleH - 1, CHAT.bubbleRadius - 0.5);
         ctx.stroke();
       } else {
-        ctx.fillStyle = dead ? C.deadBg : personalColor(l.avatar);
+        ctx.fillStyle = dead ? C.deadBg : (l.color || '#ffffff');
         ctx.fill();
       }
 

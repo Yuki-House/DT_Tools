@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { avatarSrc, personalColor } from './tabletAvatars.js';
+import { avatarSrc } from './tabletAvatars.js';
 import { groupByRound } from './tabletFormat.js';
 import { API } from '../../api.js';
 import { t } from '../../i18n/index.js';
@@ -14,7 +14,7 @@ const emit = defineEmits(['copy-photo', 'save-photo', 'open-photo']);
 
 function bubbleStyle(l) {
   if (l.kind === 'proposition' || l.isDead) return undefined;
-  return { background: personalColor(l.avatar) };
+  return { background: l.color || '#ffffff' };
 }
 
 function photoUrl(key) {

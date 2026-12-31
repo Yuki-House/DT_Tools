@@ -36,7 +36,9 @@ namespace DT_Tools.WebConsole.Api
                 {
                     ok = true,
                     enabled = Engine.Enabled<BanBoardFeature>(),
+                    steamReady = BanBoardLogic.SteamReady,
                     refreshing = BanBoardLogic.Busy,
+                    nextIn = BanBoardLogic.NextIn,
                     error = BanBoardLogic.LastError,
                     total = BanBoardLogic.TotalCount,
                     lastUpdated = BanBoardLogic.LastUpdated,
@@ -58,6 +60,17 @@ namespace DT_Tools.WebConsole.Api
                 Log.Warn("BanBoard", $"封神榜查询失败：{ex.Message}");
                 HttpServer.WriteJson(ctx.Response, new { ok = false, error = "banboard read failed" });
             }
+        }
+
+        public static void HandleRefresh(HttpListenerContext ctx)
+        {
+            bool triggered = BanBoardLogic.ForceRefresh();
+            HttpServer.WriteJson(ctx.Response, new
+            {
+                ok = true,
+                triggered,
+                message = triggered ? null : "功能未开启或 Steam 未就绪，无法触发拉取",
+            });
         }
     }
 }

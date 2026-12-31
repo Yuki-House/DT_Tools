@@ -28,6 +28,7 @@ namespace DT_Tools.Game.WebTablet
                 PlayerId = playerId,
                 Name = NameOf(player),
                 Avatar = WebTabletAvatar.OfPlayer(player),
+                Color = WebTabletAvatar.ColorOf(player),
                 IsMine = IsMine(playerId),
                 IsDead = dead,
                 Text = message ?? "",
@@ -44,6 +45,7 @@ namespace DT_Tools.Game.WebTablet
                 PlayerId = playerId,
                 Name = string.IsNullOrEmpty(name) ? NameOf(player) : name,
                 Avatar = WebTabletAvatar.OfPlayer(player),
+                Color = WebTabletAvatar.ColorOf(player),
                 IsMine = IsMine(playerId),
                 IsDead = false,
                 Text = WebTabletText.StripRichText(sentence),
@@ -68,8 +70,10 @@ namespace DT_Tools.Game.WebTablet
                 OwnerId = ownerId,
                 OwnerName = NameOf(owner),
                 OwnerAvatar = WebTabletAvatar.OfPlayer(owner),
+                OwnerColor = WebTabletAvatar.ColorOf(owner),
                 Who = WhoText(info.PlayerId),
                 WhoAvatar = WhoAvatar(info.PlayerId),
+                WhoColor = WhoColor(info.PlayerId),
                 Where = WhereText(info.RoomId),
                 When = WhenText(info.Time),
                 Sentence = sentence,
@@ -94,6 +98,7 @@ namespace DT_Tools.Game.WebTablet
                 PlayerId = shot.PlayerId,
                 Name = NameOf(player),
                 Avatar = WebTabletAvatar.OfPlayer(player),
+                Color = WebTabletAvatar.ColorOf(player),
                 IsMine = IsMine(shot.PlayerId),
                 IsDead = shot.IsDead,
                 PhotoKey = key,
@@ -191,6 +196,12 @@ namespace DT_Tools.Game.WebTablet
             if (Define.IsRoleClueId(playerId)) return "Mastermind";
             if (playerId == BlackClueId) return "Black";
             return WebTabletAvatar.OfPlayer(Managers.Player?.GetPlayerCache(playerId));
+        }
+
+        private static string WhoColor(int playerId)
+        {
+            Player player = Managers.Player?.GetPlayerCache(playerId);
+            return player != null ? WebTabletAvatar.ColorOf(player) : "#ffffff";
         }
 
         private static string WhereText(int roomId)

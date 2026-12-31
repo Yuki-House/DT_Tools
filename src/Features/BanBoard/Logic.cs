@@ -34,11 +34,12 @@ namespace DT_Tools.Features.BanBoard
         private static int _received;
         private static bool _busy;
         private static float _nextAt = -1f;
+        private static float _nextIn;
         private static float _startedAt;
         private static long _lastUpdated;
         private static string _lastError;
 
-        private static bool SteamReady
+        public static bool SteamReady
         {
             get
             {
@@ -58,21 +59,43 @@ namespace DT_Tools.Features.BanBoard
             _nextAt = -1f;
         }
 
+        /// <summary>
+        /// HTTP 线程调用：只改调度标记（无 Steam 调用），让主线程下一帧 Tick 立即开始拉取。
+        /// </summary>
+        public static bool ForceRefresh()
+        {
+            if (!Engine.Enabled<BanBoardFeature>() || !SteamReady)
+                return false;
+            _nextAt = -1f;
+            return true;
+        }
+
         public static void Tick()
         {
             if (!Engine.Enabled<BanBoardFeature>() || !SteamReady)
+            {
+                _nextIn = -1f; // -1 = 暂缓（未开启或 Steam 未就绪）
                 return;
+            }
             try
             {
                 float now = Time.unscaledTime;
                 if (_busy)
                 {
+                    _nextIn = 0f;
                     if (now - _startedAt > TimeoutSeconds)
                         Fail("名单刷新超时（保留旧名单）");
                     return;
                 }
                 if (_nextAt < 0f || now >= _nextAt)
+                {
+                    _nextIn = 0f;
                     StartList(now);
+                }
+                else
+                {
+                    _nextIn = _nextAt - now;
+                }
             }
             catch (Exception ex)
             {
@@ -204,6 +227,9 @@ namespace DT_Tools.Features.BanBoard
         }
 
         public static bool Busy => _busy;
+
+        /// <summary>距下次自动拉取的秒数；0=拉取中/即将开始；-1=暂缓（未开启或 Steam 未就绪）。主线程 Tick 维护。</summary>
+        public static float NextIn => _nextIn;
 
         public static long LastUpdated => _lastUpdated;
 
