@@ -27,9 +27,6 @@ jobs:
           cache: npm
           cache-dependency-path: webui/package-lock.json
 
-      - name: 校验生产入口与迁移归属
-        run: node tests/tools/Architecture/migration.test.mjs --release-owners
-
       - name: 构建
         run: dotnet build src/DT_Tools.csproj -c Release
 

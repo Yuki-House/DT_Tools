@@ -88,8 +88,12 @@ namespace DT_Tools.Game.WebTablet
         {
             if (shot == null || shot.Jpeg == null || shot.Jpeg.Length == 0) return;
             Player player = Managers.Player?.GetPlayerCache(shot.PlayerId);
-            WebTabletStore.AddPublishedPhoto(shot.HostPhotoId, shot.Key, shot.Jpeg, new WebTabletLine
+            int key = WebTabletStore.AddPhoto(shot.Jpeg);
+            // 服务端会带 Data 广播一次、再空 Data 补发一次，用主机照片 ID 去重。
+            string dedupe = shot.HostPhotoId != 0 ? $"F:{shot.PlayerId}:{shot.HostPhotoId}" : $"K:{shot.Key}";
+            WebTabletStore.AddLine(new WebTabletLine
             {
+                Kind = WebTabletKind.Photo,
                 Time = NowStamp(),
                 PlayerId = shot.PlayerId,
                 Name = NameOf(player),
@@ -97,7 +101,8 @@ namespace DT_Tools.Game.WebTablet
                 Color = WebTabletAvatar.ColorOf(player),
                 IsMine = IsMine(shot.PlayerId),
                 IsDead = shot.IsDead,
-            });
+                PhotoKey = key,
+            }, dedupe);
         }
 
         public static void RecordStateChange(EGameState state)

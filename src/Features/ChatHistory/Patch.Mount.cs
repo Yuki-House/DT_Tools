@@ -1,6 +1,7 @@
 // 作用：为聊天历史导航挂载补丁拦截；不负责配置声明与状态存储。
 using DT_Tools.Core;
 using HarmonyLib;
+using TMPro;
 
 namespace DT_Tools.Features.ChatHistory
 {
@@ -11,7 +12,15 @@ namespace DT_Tools.Features.ChatHistory
         {
             if (!__result || !Engine.Enabled<ChatHistoryFeature>())
                 return;
-            ChatHistoryMounter.Bind(__instance);
+            var input = Traverse.Create(__instance).Field<TMP_InputField>("_input").Value;
+            if (input == null)
+                return;
+            // 0.1.21h 起大厅与庭审共用 UI_TrialChat：大厅实例挂在 UI_GameScene 下，
+            // 庭审实例挂在 UI_TrialEvent 下，按层级还原「聊天条 / 平板」两个配置项。
+            var source = __instance.GetComponentInParent<UI_TrialEvent>() != null
+                ? ChatHistorySource.Tablet
+                : ChatHistorySource.ChatBar;
+            Util.GetOrAddComponent<ChatHistoryNavigator>(input.gameObject).Bind(input, source);
         }
     }
 
@@ -22,7 +31,12 @@ namespace DT_Tools.Features.ChatHistory
         {
             if (!__result || !Engine.Enabled<ChatHistoryFeature>())
                 return;
-            ChatHistoryMounter.Bind(__instance);
+            var input = Traverse.Create(__instance).Field<TMP_InputField>("_input").Value;
+            if (input == null)
+                return;
+            var navigator = Util.GetOrAddComponent<ChatHistoryNavigator>(input.gameObject);
+            navigator.Bind(input, ChatHistorySource.Interphone);
+            navigator.Channel = ChatHistoryChannel.InterphoneOpen;
         }
     }
 
@@ -33,7 +47,10 @@ namespace DT_Tools.Features.ChatHistory
         {
             if (!Engine.Enabled<ChatHistoryFeature>())
                 return;
-            ChatHistoryMounter.Bind(__instance);
+            var input = Traverse.Create(__instance).Field<TMP_InputField>("_input").Value;
+            var navigator = input == null ? null : input.GetComponent<ChatHistoryNavigator>();
+            if (navigator != null)
+                navigator.Channel = ChatHistoryChannel.InterphoneOpen;
         }
     }
 }

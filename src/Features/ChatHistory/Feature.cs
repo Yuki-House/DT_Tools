@@ -29,14 +29,12 @@ namespace DT_Tools.Features.ChatHistory
         private static void OnPatched()
         {
             if (Engine.Enabled<ChatHistoryFeature>())
-                OnEnabled();
+                ChatHistoryMounter.EnsureHost();
         }
-
-        private static void OnEnabled() => ChatHistoryMounter.BindExisting();
 
         private static void OnDisabled()
         {
-            ChatHistoryMounter.DisableExisting();
+            ChatHistoryMounter.Shutdown();
         }
     }
 }

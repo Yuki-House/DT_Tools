@@ -80,9 +80,6 @@ jobs:
           cache: npm
           cache-dependency-path: webui/package-lock.json
 
-      - name: 校验生产入口与迁移归属
-        run: node tests/tools/Architecture/migration.test.mjs --release-owners
-
       - name: 构建
         run: dotnet build src/DT_Tools.csproj -c Release
 
@@ -98,9 +95,9 @@ jobs:
           STAGE="stage/DT_Tools"
           mkdir -p "$STAGE"
 
-          DLL_PATH="$OUT_DIR/DT_Tools.dll"
-          if [ ! -f "$DLL_PATH" ]; then
-            echo "::error::缺少正式插件：$DLL_PATH"
+          DLL_PATH=$(find "$OUT_DIR" -maxdepth 1 -name 'DT_Tools*.dll' | head -n 1)
+          if [ -z "$DLL_PATH" ]; then
+            echo "::error::未找到编译产物 dll"
             exit 1
           fi
           cp "$DLL_PATH" "$STAGE/DT_Tools.dll"

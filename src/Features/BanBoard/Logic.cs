@@ -26,7 +26,6 @@ namespace DT_Tools.Features.BanBoard
 
         private static readonly object Gate = new object();
         private static Dictionary<ulong, long> _entries = new Dictionary<ulong, long>();
-        private static Lazy<KeyValuePair<ulong, long>[]> _displayOrder = OrderOnRead(_entries);
         private static Dictionary<ulong, long> _incoming = new Dictionary<ulong, long>();
 
         private static CallResult<LeaderboardFindResult_t> _found;
@@ -179,7 +178,6 @@ namespace DT_Tools.Features.BanBoard
                 if (_incoming.Count != _entries.Count)
                     Log.Info("BanBoard", $"封神榜更新：{_entries.Count} 人 → {_incoming.Count} 人");
                 _entries = _incoming;
-                _displayOrder = OrderOnRead(_entries);
             }
             _incoming = new Dictionary<ulong, long>();
             _busy = false;
@@ -196,24 +194,23 @@ namespace DT_Tools.Features.BanBoard
             Log.Warn("BanBoard", message);
         }
 
-        // 已发布的字典不再写入；排序在首次读取该批名单时执行，不占用发布锁。
-        private static Lazy<KeyValuePair<ulong, long>[]> OrderOnRead(Dictionary<ulong, long> published) =>
-            new Lazy<KeyValuePair<ulong, long>[]>(() => published.OrderBy(kv => kv.Value).ThenBy(kv => kv.Key).ToArray());
-
         public static List<Entry> Snapshot(int limit)
         {
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            Lazy<KeyValuePair<ulong, long>[]> displayOrder;
-            lock (Gate) displayOrder = _displayOrder;
-            var rows = displayOrder.Value;
-            int count = Math.Min(rows.Length, Math.Max(1, limit));
-            var result = new List<Entry>(count);
-            for (int i = 0; i < count; i++)
+            lock (Gate)
             {
-                var row = rows[i];
-                result.Add(new Entry { SteamId = row.Key, ExpiresAt = row.Value, Expired = row.Value <= now });
+                return _entries
+                    .OrderBy(kv => kv.Value)
+                    .ThenBy(kv => kv.Key)
+                    .Take(Math.Max(1, limit))
+                    .Select(kv => new Entry
+                    {
+                        SteamId = kv.Key,
+                        ExpiresAt = kv.Value,
+                        Expired = kv.Value <= now,
+                    })
+                    .ToList();
             }
-            return result;
         }
 
         public static bool TryGetExpiry(ulong steamId, out long expiresAt)

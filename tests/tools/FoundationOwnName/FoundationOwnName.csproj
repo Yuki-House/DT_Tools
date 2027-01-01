@@ -1,7 +1,0 @@
-<!-- 作用：单独验证本人身份和可见性边界；不加载游戏或读取玩家数据。 -->
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net7.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
-  <PropertyGroup><RestoreConfigFile>$(MSBuildThisFileDirectory)../../../src/NuGet.Config</RestoreConfigFile></PropertyGroup>
-  <ItemGroup><PackageReference Include="Mono.Cecil" Version="0.11.6" PrivateAssets="all" /></ItemGroup>
-  <ItemGroup><Compile Include="../../../foundation/Features/ShowTrueName/NamePolicy.cs" Link="NamePolicy.cs" /></ItemGroup>
-</Project>

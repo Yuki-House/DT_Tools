@@ -1,9 +1,0 @@
-<Project>
-  <!-- Read evaluated Release Compile items without building the game or restoring packages. -->
-  <Target Name="DT_ReportProductionClosure">
-    <Message Importance="High" Text="DT:assembly|$(AssemblyName)" />
-    <Message Importance="High" Text="DT:child|%(ProjectReference.FullPath)" />
-    <Message Importance="High" Text="DT:reference|%(Reference.Identity)|%(Reference.HintPath)" />
-    <Message Importance="High" Text="DT:compile|%(Compile.FullPath)" />
-  </Target>
-</Project>

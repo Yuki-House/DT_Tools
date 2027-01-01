@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { API } from '../../api.js';
-import { observeBoard } from './observeBoard.js';
 import IconRefresh from '~icons/tabler/refresh';
 import IconGavel from '~icons/tabler/gavel';
 import IconSearch from '~icons/tabler/search';
@@ -20,10 +19,12 @@ const selfExpiresAt = ref(0);
 const query = ref('');
 const loading = ref(false);
 
-const panel = ref(null);
-let viewer;
+let poll = null;
 
-function displayBoard(data) {
+async function reload() {
+  loading.value = true;
+  const data = await API.banBoard();
+  loading.value = false;
   if (data.unauthorized) return;
   if (!data.ok) {
     fetchError.value = data.error || '读取封禁名单失败';
@@ -43,11 +44,10 @@ function displayBoard(data) {
 }
 
 async function forceRefresh() {
-  const stamp = viewer?.generation();
   loading.value = true;
   const res = await API.banBoardRefresh();
-  if (stamp != null && stamp === viewer?.generation() && res?.message) fetchError.value = res.message;
-  viewer?.refresh();
+  if (res && res.message) fetchError.value = res.message;
+  await reload();
 }
 
 const filtered = computed(() => {
@@ -99,16 +99,14 @@ function summaryText() {
 }
 
 onMounted(() => {
-  viewer = observeBoard(panel.value, API.banBoard, displayBoard, value => { loading.value = value; });
+  reload();
+  poll = setInterval(reload, 5000);
 });
-onUnmounted(() => {
-  viewer?.stop();
-  viewer = null;
-});
+onUnmounted(() => clearInterval(poll));
 </script>
 
 <template>
-  <div ref="panel" class="banboard-app">
+  <div class="banboard-app">
     <div class="toolbar">
       <div class="search-box">
         <IconSearch class="search-icon" />
